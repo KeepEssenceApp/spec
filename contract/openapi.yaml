@@ -659,7 +659,9 @@ paths:
         deep-read report when there is one) and what this same user wrote or kept: their rules, their
         preference note when there is one, and their notes that bear on the item or the question. It is
         given nothing of any other user, and nothing more than the contract lets a deep-dive assistant
-        fetch. With no rules, no preference note and no notes it answers from the item alone.
+        fetch. With no rules, no preference note and no notes it answers from the item alone. With
+        `assistant` the one who answers is an assistant the user made (`createAssistant`): the same reading
+        and the same model, with the user's instructions for it added.
 
 
         This endpoint keeps no conversation: the client sends the earlier turns in `history` and may drop the
@@ -697,8 +699,13 @@ paths:
       summary: Read the conversation the user has had about one item with one assistant that answers in the product.
       description: >-
         A conversation belongs to one account, one item and one assistant: there is one at a time, it is kept
-        with the item (gone when the item is deleted or expires, or when the user starts a new one), and it is
-        read the same from any of the account's devices. Without `assistant` the answer is the conversation
+        with the item (gone when the item is deleted or expires, when the assistant is removed, when the
+        account is deleted, or when the user starts a new one), and it is read the same from any of the
+        account's devices. What is kept is what the user asked and what the assistant answered, with who
+        answered and when: not what the model was given, and not a question that was stopped or got no answer
+        (the last such question stays only until the next one is asked, so that it can be asked again). A
+        conversation is not a note: it is in no daily digest, no calendar, no lookup and no export, and no
+        assistant can fetch it. Without `assistant` the answer is the conversation
         with the assistant asked last about this item, or with the worker assistant when nobody was asked yet.
       x-tier: read
       parameters:
@@ -762,7 +769,10 @@ paths:
       tags: [read]
       operationId: clearItemThread
       summary: Start a new conversation - the one the user had about this item with this assistant is deleted.
-      description: Notes the user kept from it stay. Only the user does this; nothing is deleted without their word.
+      description: >-
+        Deleted for good, with a question that is still being answered (its answer is not recorded when it
+        comes). Notes the user kept from it stay, and so do the conversations with other assistants and about
+        other items, the day's count of questions and the usage numbers. Only the user does this.
       x-tier: read
       parameters:
         - { name: assistant, in: query, required: true, schema: { type: string } }
@@ -2102,6 +2112,7 @@ components:
       required: [question]
       properties:
         question: { type: string, minLength: 1, maxLength: 2000, description: What the user asks now. }
+        assistant: { type: string, description: "Whom to ask: the id of the worker assistant, or of an assistant the user made (`createAssistant`), which is then given the user's `instructions` for it. Absent: the worker assistant. 404 when it is not one of the user's assistants that answer in the product." }
         history:
           type: array
           maxItems: 20
@@ -2454,23 +2465,6 @@ components:
           type: array
           description: Oldest first.
           items: { $ref: "#/components/schemas/Note" }
-        item_thread_turns:
-          type: array
-          description: "The turns of the user's conversations about items that still exist, oldest first."
-          items:
-            type: object
-            required: [item_id, assistant_id, id, question, status, answer, note_id]
-            properties:
-              item_id: { type: string }
-              assistant_id: { type: string }
-              id: { $ref: "#/components/schemas/ThreadTurnId" }
-              question: { type: string }
-              status: { type: string, enum: [pending, answered, failed, stopped] }
-              answer:
-                oneOf:
-                  - { $ref: "#/components/schemas/AskAnswer" }
-                  - { type: "null" }
-              note_id: { type: [string, "null"] }
         items:
           type: array
           description: "The items that still exist, oldest first."

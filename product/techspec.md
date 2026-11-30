@@ -53,14 +53,15 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | GET /digests；GET /digests/{day}；POST /digests/{day}/read | 摘要列表、详情、标记读了 | 读 |
 | PUT、DELETE /deep-read-queue/{item_id} | 加入、移出深挖队列 | 读 |
 | POST /deep-dive-requests | 去深挖：返回开场话或链接 | 读 |
-| POST /items/{id}/ask | 就这一条问内置助手，等回答。带上之前的问答；核心不存对话。每账户每天 50 问，每台设备每分钟 10 问；条目详情的 `can_ask` 说现在能不能问 | 读 |
+| POST /items/{id}/ask | 就这一条问内置助手，或点名一只自建助手（`assistant`），等回答。带上之前的问答；核心不存对话。每账户每天 50 问，每台设备每分钟 10 问；条目详情的 `can_ask` 说现在能不能问 | 读 |
+| GET、POST、DELETE /items/{id}/thread；POST /items/{id}/thread/{turn_id} | 这一条上和一只助手的对话：读、问下一问并等回答、开始新对话；重试、停止、把一答存成笔记。见 [条目上的对话](item-thread.md)。条目详情的 `can_chat` 说这一条能不能聊 | 读 |
 | GET /notes；GET /notes/{id}；POST /notes | 列表、详情、用户贴回 | 读 |
 | POST /assets；POST /assets/{id}/complete；GET /assets/{id} | 申请上传、完成校验、预签名下载 | 存入 / 读 |
 | POST /device-codes；GET /device-codes/{code} | 短码（仅我们自己的客户端；公开、限流） | 无 |
 | POST /device-codes/{code}/approve | 批准接入 | 管理 |
 | GET、PATCH、DELETE /devices/{id} | 列表、改名或改权限、撤销 | 管理 |
 | PUT、DELETE /devices/me/push | 登记、取消通知地址 | 读 |
-| GET、PATCH /settings；GET、POST、PATCH、DELETE /assistants | 规则、缺省助手、寿命档位、通知设置；助手清单与步骤 | 管理 |
+| GET、PATCH /settings；GET、POST、PATCH、DELETE /assistants | 规则、缺省助手、寿命档位、通知设置；助手清单与步骤。POST 只建自建助手（名字和说明），不是接入，不发凭据 | 管理 |
 | GET /calendar?month=；GET /stats；GET /usage | 月历；数量；用量 | 读；用量需管理 |
 
 **助手**（REST 与 MCP 工具一一对应，完整见 [architecture](architecture.md) §4）：GET /assistant/work、claim_work、renew_claim、release_claim、get_rules、get_context、submit_result、list_deep_dive_candidates、register_deep_dive、save_note。超出授权步骤返回 403。分派助手只用 claim_work（triage）和 submit_result（只含标签）。

@@ -86,7 +86,7 @@ flowchart LR
 
 ## 4 API 清单
 
-`/v1` 前缀。分页用游标，limit 缺省 20、最多 100。调用不等待模型（例外：`POST /items/{id}/ask`，见 [techspec](techspec.md) §3）。
+`/v1` 前缀。分页用游标，limit 缺省 20、最多 100。调用不等待模型（例外：`POST /items/{id}/ask` 和 `POST /items/{id}/document`，见 [techspec](techspec.md) §3）。
 
 **客户端**的接口清单（权限：存入、读、管理）在 [techspec](techspec.md) §3，与本节同源。
 

@@ -36,7 +36,7 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 
 ## 3 核心 API（短调用）
 
-`/v1`。分页用游标，limit 缺省 20、最多 100。调用不等待模型；唯一的例外是 `POST /items/{id}/ask`：用户问了，等的就是回答。攒存与交回必带 Idempotency-Key（7 天内同键返回第一次的应答）。
+`/v1`。分页用游标，limit 缺省 20、最多 100。调用不等待模型；例外只有两个，`POST /items/{id}/ask` 和 `POST /items/{id}/document`：用户问了、或要一篇文稿，等的就是它。攒存与交回必带 Idempotency-Key（7 天内同键返回第一次的应答）。
 
 **客户端**（权限：存入、读、管理，见 §7）
 
@@ -54,6 +54,7 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | PUT、DELETE /deep-read-queue/{item_id} | 加入、移出深挖队列 | 读 |
 | POST /deep-dive-requests | 去深挖：返回开场话或链接 | 读 |
 | POST /items/{id}/ask | 就这一条问内置助手，或点名一只自建助手（`assistant`），等回答。带上之前的问答；核心不存对话。每账户每天 50 问，每台设备每分钟 10 问；条目详情的 `can_ask` 说现在能不能问 | 读 |
+| POST /items/{id}/document | 把就这一条的一段问答写成一篇 Markdown 文稿，等它写好。应答是整个文件；核心不存。算当天的一问，用量单记一种 | 读 |
 | GET /notes；GET /notes/{id}；POST /notes | 列表、详情、用户贴回 | 读 |
 | POST /assets；POST /assets/{id}/complete；GET /assets/{id} | 申请上传、完成校验、预签名下载 | 存入 / 读 |
 | POST /device-codes；GET /device-codes/{code} | 短码（仅我们自己的客户端；公开、限流） | 无 |

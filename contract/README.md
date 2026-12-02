@@ -25,7 +25,7 @@
 |---|---|---|
 | 登录 | `POST /v1/auth/email-codes`、`POST /v1/auth/sessions`：受邀邮箱收验证码，登录的设备是管理档 | 规格只说「登录直接得到管理档」，没写怎么登录 |
 | 短码轮询 | 建短码时另给一个 `poll_secret`，轮询时带上 | 短码会显示在屏幕上，不能凭它取到凭据 |
-| 接入助手 | 没有 `POST /v1/assistants`。助手经允许页接入（`/oauth/authorize` → `/v1/oauth/requests/*`）；唯一的例外是 `POST /v1/assistants/credentials`，给用户自己运行、只能填固定请求头的助手创建一条接入凭据 | 规则 B8、D9：接入缺省只有「点允许」一个动作；接入凭据只显示一次，可单独撤销 |
+| 接入助手 | 没有 `POST /v1/assistants`。助手经允许页接入（`/oauth/authorize` → `/v1/oauth/requests/*`）；唯一的备选是 `POST /v1/assistants/credentials`，给用户自己运行、发起不了 OAuth、只支持粘贴固定请求头的助手创建一条接入凭据 | 规则 B8、D9：接入缺省只有「点允许」一个动作，凭据由助手那一边自己管；接入凭据只作备选，只显示一次，可单独撤销 |
 | 深挖队列 | 加了 `GET /v1/deep-read-queue` | 笔记页要列出队列 |
 | 状态栏 | 加了 `GET /v1/status` | 规格把它和数量放在一起，这里分开 |
 | 汇总的上下文 | `GET /v1/assistant/digests/{day}/context` | 汇总的活不是一个条目 |

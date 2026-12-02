@@ -20,10 +20,11 @@ info:
       `x-step` is the assistant step it needs: a step name, several separated by `|` (any one
       is enough), `kind` or `for` (the step named by that field of the request or of the claim),
       or `any`. An assistant calling outside its steps gets 403.
-    - An assistant sends either an access credential from the authorization server or, when the
-      user runs it themselves and it can only be given a fixed request header, a connect
-      credential (`createConnectCredential`). Both are bearer values and both are bound to one
-      assistant of one user, with that assistant's steps.
+    - An assistant sends an access credential from the authorization server, which its own side
+      receives, keeps and renews. As a fallback, an assistant the user runs themselves that can
+      only be given a fixed request header sends a connect credential
+      (`createConnectCredential`). Both are bearer values and both are bound to one assistant
+      of one user, with that assistant's steps.
     - On the assistant endpoint the tool list holds only the tools the assistant's steps allow.
       A tool takes the operation's path and query parameters by name and the body fields at the
       top level; the `Idempotency-Key` header becomes the argument `idempotency_key`.
@@ -1139,9 +1140,12 @@ paths:
       operationId: createConnectCredential
       summary: Create an assistant the user runs themselves, with a fixed connect credential.
       description: |
-        For an assistant that can only be set up with the connect address and a fixed
-        `Authorization: Bearer` request header. Every other assistant connects through the allow
-        page.
+        The fallback way to connect. The default is the allow page: the assistant's side starts
+        the authorization itself, the user confirms on the allow page, and the assistant's side
+        receives, keeps and renews its own credential, which the user never handles. This
+        operation is only for an assistant the user runs themselves that cannot start that
+        authorization and can only be given the connect address and a fixed
+        `Authorization: Bearer` request header.
 
         The assistant exists at once, with `connected_at` set and `last_seen_at` null until it
         first comes. `kind` and `steps` follow the rules of the allow page: a `chat` assistant

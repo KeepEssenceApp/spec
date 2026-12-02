@@ -2133,7 +2133,7 @@ components:
 
     Assistant:
       type: object
-      required: [id, name, kind, steps, built_in]
+      required: [id, name, kind, steps, built_in, fixed_credential]
       properties:
         id: { type: string }
         name: { type: string }
@@ -2143,7 +2143,7 @@ components:
         connected_at: { type: [string, "null"], format: date-time }
         last_seen_at: { type: [string, "null"], format: date-time }
         runs_at: { type: [string, "null"], description: "Where the content is sent. Null for an assistant with a connect credential: the core does not know where it runs." }
-        fixed_credential: { type: boolean, description: "True for an assistant that was created with a connect credential. Always sent." }
+        fixed_credential: { type: boolean, description: "True for an assistant that was created with a connect credential, false for every other one, the built-in ones included. Always sent." }
 
     ConnectCredentialGrant:
       type: object

@@ -1157,8 +1157,10 @@ paths:
         is suspended or deleted, and then stops at once. It cannot be replaced in place: revoke
         the assistant and create another.
 
-        Only a device with the manage tier may call this. At most
-        `connect_credentials_per_user_per_day` are created for one user in a day.
+        Only a device with the manage tier may call this: a device below it gets 403. An
+        assistant's credential of either kind is not a device credential, so it gets 401 here
+        as on every operation for devices. At most `connect_credentials_per_user_per_day` are
+        created for one user in a day.
       x-tier: manage
       requestBody:
         required: true
@@ -1179,6 +1181,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ConnectCredentialGrant" }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
@@ -1637,6 +1640,15 @@ paths:
       tags: [authorization]
       operationId: getProtectedResourceMetadata
       summary: Protected resource metadata (RFC 9728) for the assistant endpoint.
+      security: []
+      responses:
+        "200": { description: Metadata, content: { application/json: { schema: { type: object } } } }
+
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      tags: [authorization]
+      operationId: getProtectedResourceMetadataForEndpoint
+      summary: The same protected resource metadata, at the address RFC 9728 forms from the path of the assistant endpoint.
       security: []
       responses:
         "200": { description: Metadata, content: { application/json: { schema: { type: object } } } }

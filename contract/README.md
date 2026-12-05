@@ -26,7 +26,8 @@
 | 登录 | `POST /v1/auth/email-codes`、`POST /v1/auth/sessions`：受邀邮箱收验证码，登录的设备是管理档 | 规格只说「登录直接得到管理档」，没写怎么登录 |
 | 短码轮询 | 建短码时另给一个 `poll_secret`，轮询时带上 | 短码会显示在屏幕上，不能凭它取到凭据 |
 | 接入助手 | 没有 `POST /v1/assistants`。助手经允许页接入（`/oauth/authorize` → `/v1/oauth/requests/*`）；唯一的备选是 `POST /v1/assistants/credentials`，给用户自己运行、发起不了 OAuth、只支持粘贴固定请求头的助手创建一条接入凭据 | 规则 B8、D9：接入缺省只有「点允许」一个动作，凭据由助手那一边自己管；接入凭据只作备选，只显示一次，可单独撤销 |
-| 深挖队列 | 加了 `GET /v1/deep-read-queue` | 笔记页要列出队列 |
+| 深挖队列 | 加了 `GET /v1/deep-read-queue`；另加只读的 `GET /v1/deep-read-queue/{item_id}`，读队列里的一条 | 笔记页要列出队列。列表不分页，只返回最新的一批；直达某一条时要能单独读到它的行和状态，而 `PUT` 会把不在队列里的条目加进去，不能拿来读 |
+| 条目的笔记 | `GET /v1/notes` 加了可选的 `item_id`，只返回这条条目交回的笔记；`NoteSummary` 每一篇都带 `item_id`（没有来源条目时是 `null`）；同一时间的笔记按 id 排，带不带 `q`、`item_id` 都一样 | 条目页和队列行要链到这条条目的笔记；原来只有 `GET /v1/notes/{id}` 的 `origin.item_id` 读得到这层关系，从条目找不到笔记 |
 | 状态栏 | 加了 `GET /v1/status` | 规格把它和数量放在一起，这里分开 |
 | 汇总的上下文 | `GET /v1/assistant/digests/{day}/context` | 汇总的活不是一个条目 |
 | 助手查找 | `GET /v1/assistant/search`（工具 `search_digests_and_notes`） | 规格写了「助手可以在每日摘要和笔记里按文字查找」，没给接口 |

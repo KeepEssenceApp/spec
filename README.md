@@ -9,6 +9,7 @@ Product spec, API contract and UX mocks for KeepEssence. Every platform builds a
 | [`contract/`](contract/README.md) | 接口契约，手写的 OpenAPI 3.1，接口的唯一来源 |
 | [`product/acceptance.md`](product/acceptance.md) | v1.0 内测的验收标准 |
 | [`design/tokens.css`](design/tokens.css)、[`design/terms.md`](design/terms.md) | 各客户端共用的颜色、圆角、字号，和界面用词的中英对照 |
+| [`design/first-run.md`](design/first-run.md) | 第一次进来的那一层：各设备列哪几种存入的办法，每一句的中英文 |
 | [`design/mock/`](design/mock/README.md) | 各客户端的 UX mock，浏览器打开 `index.html` 看 |
 
 ## 其他仓库

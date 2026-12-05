@@ -491,10 +491,12 @@ paths:
         An `image` or a `file` whose `asset_id` was answered `over_quota` (the storage quota has no
         room for its bytes) is not saved, whatever else the request carries. The answer is 400 with
         the code `bad_request`, and nothing is written: no item, no tag, no count of a save. The
-        `message` says that the image was not saved because the storage quota has no room for it,
-        or, for any other file (a PDF, a text file), that the file was not; the kind of the item
-        picks which of the two. The code is `bad_request` and no other: clients already released
-        take this code as the end of a save, and would send the save again on another.
+        refusal is not kept under the `Idempotency-Key`: the same key sent again is handled as a
+        new save, and goes through once the bytes are stored. The `message` says that the image was
+        not saved because the storage quota has no room for it, or, for any other file (a PDF, a
+        text file), that the file was not; the kind of the item picks which of the two. The code is
+        `bad_request` and no other: clients already released take this code as the end of a save,
+        and would send the save again on another.
       x-tier: save
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }

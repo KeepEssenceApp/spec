@@ -69,7 +69,7 @@ flowchart LR
 | devices | id、名称、类别（client / assistant）、权限（客户端：存入、读、管理；助手：步骤）、令牌哈希、上次使用、撤销时间 | 撤销为止；(token_hash) |
 | push_targets | device_id、种类（webpush / apns / fcm）、地址和密钥、登记时间 | 设备撤销、关闭通知或地址失效时删 |
 | notify_batches | user_id（主键）、first_at、last_at、条目列表 | 发出即删 |
-| device_codes | 短码哈希、设备名、类别、批准人、是否已用 | 10 分钟；(expires_at) |
+| device_codes | 短码哈希、设备名、类别、批准人、是否已用 | 10 分钟，快捷指令申请的只存入短码 60 分钟；(expires_at) |
 | oauth_grants | 助手、步骤、刷新凭据哈希、撤销时间 | 撤销为止 |
 | items | id、类别（link / text / image / file）、来源、url_key、标题、开头、正文或 R2 键、内容哈希、pinned、expires_at、hard_expires_at（创建后 365 天）、queue_holds、dispatch_to、expiry_days、signal、claim_id、claim_expires_at、archived_at（空为未归档） | (user_id, created_at)；(expires_at) WHERE pinned=0；(claim_expires_at)；(user_id, url_key) |
 | item_tags | item_id、键（assistant / expiry / source）、值（封闭枚举）、设置者 | 跟条目；不存自由词 |

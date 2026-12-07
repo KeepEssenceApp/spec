@@ -6,10 +6,22 @@
 
 ## 读它的客户端
 
-- 遇到不认识的 `result`、`kind`、`reason` 值，照「有一次存入，结果不明」处理，不许出错。这三个枚举以后会加值（一趟存几样、补截屏）。
+- 遇到不认识的 `result`、`kind`、`reason` 值，照「有一次存入，结果不明」处理，不许出错。这三个枚举以后还会加值。`result` 现在多一个 `attached`（见下）。
 - `at` 是核心答复的时刻。回执丢了、同一把 `Idempotency-Key` 再发一次的，拿到的是第一次的答复，`at` 不动。
 - `POST /v1/assets` 那一步核心分不出文件是给条目的还是给笔记配的：网页写笔记时附件放不下，也会在那台设备上记一条 `refused`。只在「`at` 在这次按下之后」时才用它。
 - `PUT` 上传那一步的「太大」记不了（那个地址靠签名，不带设备凭据）；这时 `last_save` 停在上一次。申请那一步报的字节数超限时已经是 `too_large`，实际很难走到这里。
+
+## 补截屏：`attached`
+
+`POST /v1/items/{id}/attachments` 补图成功时记 `result: attached`，`item_id` 是被补的那一条，`kind` 是 `image`（这一趟送来的是一张图）。补图被拒（400）记 `refused`、`kind: image`，`reason` 用下面现成的短词；403、409 和「同一张已经补过」不记。带了 `clip_key` 的一趟照链接那一样记；补那段字成败都不记。先后见 [`save-several.md`](save-several.md)。
+
+## `last_failed`：最近一次没存成的，单留一格
+
+`Device.last_failed`（`LastFailed` {`at`, `kind`, `reason`}）只在 `last_save` 记成 `refused` 的那一刻一起写，三个值相同。之后存成了，`last_save` 换成新的，`last_failed` 不动；再有一次被拒才换。还没被拒过时是 `null`。
+
+- 它只说「最近一次被拒是什么时候、哪一类、为什么」，不说那之后有没有存成：拿 `last_save.at` 和它比。
+- 和 `last_save` 一样记不到的：没网、凭据失效、断在半路的，核心没见过那一趟。
+- 不认识的 `kind`、`reason` 照「有一次没存成，原因不明」处理，不许出错。
 
 ## 原因短词
 

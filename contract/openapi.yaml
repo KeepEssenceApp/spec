@@ -2118,7 +2118,9 @@ components:
           for), `bad_address` (the address is not one that can be read, or does not start with http:// or
           https://), `file_gone` (no row for `asset_id`), `file_pending` (its bytes have not arrived), and
           `invalid` for any other 400 of a request whose `kind` could be read;
-        - `POST /v1/assets` 413 → `refused` `too_large`; 200 with `status: over_quota` → `refused` `no_room`;
+        - `POST /v1/assets` 413 → `refused` `too_large`; 415 → `refused` `unsupported` (the content type asked
+          for is one the core does not take: asking again gets the same answer); 200 with
+          `status: over_quota` → `refused` `no_room`;
         - `POST /v1/assets/{id}/complete` 413 → `refused` `too_large`; 415 → `refused` `wrong_type`;
         - `POST /v1/items/{id}/attachments` with `asset_id`: 201 → `attached`, with the `item_id` of the item
           the picture was added to and `kind` `image`; 400 → `refused`, `kind` `image`, with `reason` `no_room`,
@@ -2144,7 +2146,7 @@ components:
         item_id: { type: string, description: "Present for `saved`, `duplicate` and `attached`. The item may have been deleted or have expired since." }
         reason:
           type: string
-          enum: [no_room, too_large, bad_address, file_gone, file_pending, wrong_type, invalid]
+          enum: [no_room, too_large, bad_address, file_gone, file_pending, wrong_type, unsupported, invalid]
           description: Present for `refused`.
 
     LastFailed:
@@ -2158,7 +2160,7 @@ components:
       properties:
         at: { type: string, format: date-time, description: When the core answered. }
         kind: { $ref: "#/components/schemas/ItemKind" }
-        reason: { type: string, enum: [no_room, too_large, bad_address, file_gone, file_pending, wrong_type, invalid] }
+        reason: { type: string, enum: [no_room, too_large, bad_address, file_gone, file_pending, wrong_type, unsupported, invalid] }
 
     DeviceGrant:
       type: object

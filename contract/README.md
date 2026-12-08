@@ -11,7 +11,7 @@
 | `x-mcp-tool` | 标了它的助手接口同时是 MCP 工具，输入输出相同。`x-mcp-readonly` 是只读工具 |
 | `x-error-codes` | 全部错误码 |
 | `x-limits` | 全部数字：寿命、认领期限、大小上限、合并通知的等待时间等 |
-| `x-shared-rules` | 各客户端共用的规则，只有这一份：像密码的内容怎么识别、存入完的那一句话、判定的叫法、通知的措辞、开场话。核心经 `GET /v1/meta` 发给客户端 |
+| `x-shared-rules` | 各客户端共用的规则，只有这一份：像密码的内容怎么识别、剪贴板那段字的指纹怎么算、存入完的那一句话、判定的叫法、通知的措辞、开场话。核心经 `GET /v1/meta` 发给客户端 |
 
 ## 版本
 
@@ -32,6 +32,8 @@
 | 汇总的上下文 | `GET /v1/assistant/digests/{day}/context` | 汇总的活不是一个条目 |
 | 助手查找 | `GET /v1/assistant/search`（工具 `search_digests_and_notes`） | 规格写了「助手可以在每日摘要和笔记里按文字查找」，没给接口 |
 | 设备最近一次存入 | `Device` 加了 `last_save`：这台设备最近一次存入的终局答复（存了／存过／被拒和原因短词）。每个短词对人意味着什么见 [`last-save.md`](last-save.md) | 存入是在别处（分享面板、快捷指令）按下的，网页要能说出那一次的结果；原来只有 `last_used_at`，说不出成没成 |
+| 最近一次没存成 | `Device` 加了 `last_failed`：这台设备最近一次被拒的存入（时刻、种类、原因短词）。后面的成功不盖它，后面的失败才盖 | `last_save` 只留最近一次，先没存成、接着又存成了另一样，前一次的失败就看不到了 |
+| 一趟存几样、补截屏 | `SaveRequest` 加 `clip_key`、`attachment_ids`，`SaveResult` 加 `clip`、`attach_to`；新接口 `POST /v1/items/{id}/attachments`；`Item.attachment_ids`、`ItemDetail.clip_text`。一趟的先后见 [`save-several.md`](save-several.md) | 一趟要能带上网页和剪贴板里的字，存成一条；同样的东西再按一下不重复存，补一张截屏。剪贴板的字先发指纹，核心没见过才发字 |
 | 上传地址 | `upload_url` 指向核心自己，带签名和期限 | 效果同预签名地址；不需要另配 R2 的访问密钥 |
 | 月历图 | 只有 SVG | PNG 还没做 |
 | 提醒 | 没有「有活了」的接收地址 | 规则 D2 写的是「可以」，v1.0 先不做 |

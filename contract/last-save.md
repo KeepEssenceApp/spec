@@ -15,7 +15,7 @@
 
 `POST /v1/items/{id}/attachments` 补图成功时记 `result: attached`，`item_id` 是被补的那一条，`kind` 是 `image`（这一趟送来的是一张图）。补图被拒（400）记 `refused`、`kind: image`，`reason` 用下面现成的短词（不是图片四种类型之一的记 `wrong_type`），**并且照样带 `item_id`：被补的那一条**。所以被拒之后同一条在 `attach_window_minutes` 内还能再补（时限从这次被拒的答复算），再按一下照旧答 `duplicate` 加 `attach_to`；「这次没存上，再按一次试试」是真话。`refused` 带 `item_id` 只有这一种：申请上传、`complete`、`POST /v1/items` 被拒时核心不知道那张图是给哪一条的，不带，那之后要多按一下才补得上。`last_failed` 不带 `item_id`。403、「同一张已经补过」（`already`）、「这一条的图满了」（`full`）、请求体两项都带或都不带的 400 不记。
 
-存入时一起带的图（`POST /v1/items` 的 `attachment_ids`）出了错：整趟不存，记 `refused`，`kind` 是请求的 `kind`（`link`／`text`），`reason` 和补图对同一种毛病用的是同一个词；配错的（配了 `image`／`file`、同一个 id 两遍、张数超了）记 `invalid`。`POST /v1/items` 上 `kind` 一律是请求的 `kind`。带了 `clip_key` 的一趟照链接那一样记；补那段字成败都不记。先后见 [`save-several.md`](save-several.md)。
+存入时一起带的图（`POST /v1/items` 的 `attachment_ids`）出了错：整趟不存，记 `refused`，`kind` 是请求的 `kind`（`link`／`text`），`reason` 和补图对同一种毛病用的是同一个词；配错的（配了 `image`／`file`、同一个 id 两遍、张数超了）记 `invalid`，链接是不是重复都一样；链接或文字是重复的，图一张都不看，照旧记 `duplicate`、带 `item_id`。`POST /v1/items` 上 `kind` 一律是请求的 `kind`。带了 `clip_key` 的一趟照链接那一样记；补那段字成败都不记。先后见 [`save-several.md`](save-several.md)。
 
 ## `last_failed`：最近一次没存成的，单留一格
 

@@ -7,14 +7,14 @@
 ## 1. 先发指纹，没见过才发字
 
 - 存入请求（`POST /v1/items`，`kind: link`）不带那段字，只带它的指纹 `clip_key`。算法和样例在 `x-shared-rules.clip_key`：对「随后会当 `clip_text` 发上来的那个字符串」的 UTF-8 字节算 SHA-256，64 位小写十六进制。算的和发的是同一串，一字不差；核心收到字以后对收到的那一串原样再算，不去空白、不归一。
-- 答复多一项 `clip`：`already`＝这个人名下有一条在世的条目带着这段字，不用发；`wanted`＝没有，请发上来。`status`、`item_id`、`message_key`、`message` 照链接那一样的结果给。
+- 答复多一项 `clip`：`already`＝这个指纹核心见过，它当时记着的那一条还在世，不用发；`wanted`＝不是这样，请发上来。指纹什么时候记下，见第 3 节和 `openapi.yaml` 里补字那一段。`wanted` 不等于「没有哪一条带着这段字」：指纹开始记之前存的文字条目、只差空白的同一段字，第一次答 `wanted`，到补字那一步才答 `already`（什么都不多存）。`status`、`item_id`、`message_key`、`message` 照链接那一样的结果给。
 
 | 链接 | 指纹 | 存入的答复 | 客户端接着 |
 |---|---|---|---|
 | 新的 | 没见过 | 201 `saved`、`clip: wanted` | 发字（第 3 节）→ 进这一条的 `clip_text` |
 | 新的 | 见过 | 201 `saved`、`clip: already` | 不发 |
 | 存过 | 见过 | 200 `duplicate`、`clip: already`，够条件时带 `attach_to` | 不发字；有 `attach_to` 就补图 |
-| 存过 | 没见过 | 200 `duplicate`、`clip: wanted`，不带 `attach_to` | 发字 → 那一条是这台设备 10 分钟内存的、还没带字，就进那一条；否则存成它自己的一条文字，答复带 `clip_item_id` |
+| 存过 | 没见过 | 200 `duplicate`、`clip: wanted`，不带 `attach_to` | 发字 → 那一条存进来不到 10 分钟、还没带字，就进那一条；否则存成它自己的一条文字，答复带 `clip_item_id` |
 
 - **没换过的旧剪贴板，字最多出设备一次。** 包括「先单独存成过一条文字、后来和网页一起按」：存文字条目时指纹就记下了。带着那段字的条目删掉或到期之后不再算「见过」，同一段字会再发一次。
 - 剪贴板里是一个网址时，按一段字认，不和链接条目互认。
@@ -44,9 +44,13 @@
 | 同一张图再补一次（新的 key） | 200 `already`，什么都不多写 |
 | 图不在了／还在传／放不下 | 400，句子是 `POST /v1/items` 对这三种现成的那三句 |
 | 不是图片四种类型之一 | 400 |
-| 这一条已有 `item_attachments_max` 张 | 409 `conflict`；客户端这时拿同一个 `asset_id` 另存一条 |
+| 这一条已有 `item_attachments_max` 张 | 200 `full`：不算错，什么都不加，不改设备的 `last_save`。同一个 `asset_id` 可以直接拿去另存一条（`POST /v1/items`，`kind: image`） |
 
 附图在它的条目在世时算进存储额度，一张图不管被几处引用只算一次。
+
+这个接口自己不答 409。带 `Idempotency-Key` 的请求上 409 `conflict` 只有一个意思：同一把 key 的那一次还在处理中；不是「满了」，也不是「这次没成」。
+
+存入时直接带图（`POST /v1/items` 的 `attachment_ids`）遇上 `duplicate`：和重复时别的一样，什么都不加，图也不加；要补走 `attach_to`。
 
 **补字**
 

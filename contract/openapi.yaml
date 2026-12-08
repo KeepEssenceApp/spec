@@ -556,9 +556,13 @@ paths:
         **A link and a copied text in one run (`clip_key`).** A client that saves the page in front
         of the user and also holds a copied text does not send the text. It sends the text's
         fingerprint as `clip_key` (`x-shared-rules.clip_key`), with `kind: link` and no other kind.
-        The answer then carries `clip`: `already` when this user has a living item that holds that
-        text (the text is not sent), `wanted` when not (the client sends it with
-        `POST /v1/items/{id}/attachments`, where `{id}` is the `item_id` of this answer). `status`,
+        The answer then carries `clip`: `already` when the core has seen this fingerprint and the
+        item it was remembered with is still living (the text is not sent), `wanted` when not (the
+        client sends it with `POST /v1/items/{id}/attachments`, where `{id}` is the `item_id` of
+        this answer). When a fingerprint is remembered is said at that operation. `wanted` does not
+        say that no item holds the words: a text item saved before fingerprints were kept, or the
+        same words with other spacing, is answered `wanted` first, and `already` when the text is
+        then sent. `status`,
         `item_id`, `message_key` and `message` are those of the link, as without `clip_key`. A text
         that was not copied anew therefore leaves the device once at most. When the copied text is
         the only thing of the run it is saved as today, `kind: text` or `kind: link`, without
@@ -581,7 +585,8 @@ paths:
 
         `attachment_ids` saves a link or a text together with pictures already uploaded. Each is
         checked as in `POST /v1/items/{id}/attachments`; with `image` or `file`, or with one id
-        twice, the answer is 400.
+        twice, the answer is 400. When the answer is `duplicate` nothing is added, the pictures
+        neither: a picture for an item already saved goes the way of `attach_to`.
       x-tier: save
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -717,8 +722,10 @@ paths:
         **A picture.** `asset_id` is a file of this user, stored, of one of the four image types.
         No such file, bytes not arrived yet, no room in the storage quota: 400, with the sentences
         `POST /v1/items` answers for the same three; not an image: 400. An item that already has
-        `item_attachments_max` pictures: 409 `conflict`, and the client may save the same `asset_id`
-        as an item of its own. Added: 201 `added`, with `asset_id` and the item's `attachment_ids`.
+        `item_attachments_max` pictures: 200 with `status: full`. That is not an error: nothing is
+        added, the device's `last_save` is not written, and the same `asset_id` can be used as it
+        is to save an item of its own (`POST /v1/items`, `kind: image`). Added: 201 `added`, with
+        `asset_id` and the item's `attachment_ids`.
         The same picture added again under a new key: 200 `already`, nothing written. A picture
         counts towards the storage quota while its item is living, once however many refer to it.
         After 201 the device's `last_save` is `attached` and its time is this answer's, so the next
@@ -761,7 +768,7 @@ paths:
                     clip_text: { type: string, maxLength: 200000 }
       responses:
         "200":
-          description: Already there. Nothing was written.
+          description: Already there (`already`), or the item has all the pictures it can take (`full`). Nothing was written.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AttachmentResult" }
@@ -772,7 +779,6 @@ paths:
               schema: { $ref: "#/components/schemas/AttachmentResult" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
 
   /v1/items/{id}/pin:
     parameters:
@@ -2103,6 +2109,7 @@ components:
           description: |
             The last save of this device that was refused; `null` when there was none yet. A later save
             that went through does not clear it; only a later refusal replaces it. Absent for an assistant.
+            A device reads its own in `GET /v1/devices/me`, as it reads its `last_save`.
 
     LastSave:
       type: object
@@ -2133,7 +2140,7 @@ components:
         Idempotency-Key that already has its answer (`at` stays the time of the first answer); a 400 whose
         `kind` could not be read; `PUT` to the upload address (it carries no device credential); the 409 of
         `complete` for a file over quota (`POST /v1/assets` wrote it before); `POST /v1/items/{id}/attachments`
-        with `clip_text`, whatever its answer; its 200 `already`, 403 and 409 with `asset_id`.
+        with `clip_text`, whatever its answer; its 200 (`already`, `full`) and 403 with `asset_id`.
 
         A client that meets a `result`, a `kind` or a `reason` it does not know treats it as "there was a
         save, its outcome is unknown" and does not fail: values will be added to these three.
@@ -2206,17 +2213,21 @@ components:
         message_key: { type: string, description: A key of `x-shared-rules.save_messages`. }
         message: { type: string }
         image_stored: { type: boolean, description: "Present for an `image` or a `file`, and then `true`. `false` was the answer of a save whose bytes did not fit the storage quota; such a save is now refused and `false` is no longer returned." }
-        clip: { type: string, enum: [wanted, already], description: "Present when the request carried `clip_key`. `wanted`: the text is not held yet, send it. `already`: it is held, do not send it." }
+        clip: { type: string, enum: [wanted, already], description: "Present when the request carried `clip_key`. `already`: the core has seen this fingerprint and the item it was remembered with is still living, do not send the text. `wanted`: it has not, send the text." }
         attach_to: { type: string, description: "Present when a picture may now be added to the item just saved again: the id of that item, for `POST /v1/items/{id}/attachments`." }
 
     AttachmentResult:
       type: object
       required: [item_id, status]
+      description: |
+        The answer of `POST /v1/items/{id}/attachments`. It is not the answer of a save: its `status` is
+        `added`, `already` or `full` and never `saved` or `duplicate`, and it has no `message_key`.
+        `full` is given only when a picture was sent.
       properties:
         item_id: { type: string, description: The item of the path. }
-        status: { type: string, enum: [added, already] }
+        status: { type: string, enum: [added, already, full], description: "`full`: the item already has `item_attachments_max` pictures and this one was not added." }
         asset_id: { type: string, description: Present when a picture was sent. }
-        attachment_ids: { type: array, items: { type: string }, description: "Present when a picture was sent: the pictures of the item after this request, the first added first." }
+        attachment_ids: { type: array, items: { type: string }, description: "Present when a picture was sent: the pictures of the item after this request (with `full`, unchanged), the first added first." }
         clip_item_id: { type: string, description: "Present when the copied text was stored as a text item of its own: that item's id." }
 
     Analysis:

@@ -2138,7 +2138,9 @@ components:
 
         Not written: 401, 409, 429 and 5xx; a request that never got an answer; a repeat under an
         Idempotency-Key that already has its answer (`at` stays the time of the first answer); a 400 whose
-        `kind` could not be read; `PUT` to the upload address (it carries no device credential); the 409 of
+        `kind` could not be read; the 400 of a `POST /v1/items` sent without an Idempotency-Key (it is
+        answered before the body is read, so it is not written even when the body carries a readable
+        `kind`); `PUT` to the upload address (it carries no device credential); the 409 of
         `complete` for a file over quota (`POST /v1/assets` wrote it before); `POST /v1/items/{id}/attachments`
         with `clip_text`, whatever its answer; its 200 (`already`, `full`) and 403 with `asset_id`.
 

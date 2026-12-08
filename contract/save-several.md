@@ -2,7 +2,7 @@
 
 存入的客户端（现在是 iPhone 上那颗键）一趟可以带上两样：看着的网页，和剪贴板里另有的一段字。同样的东西 10 分钟内再按一下，不重复存，截一张当前的屏补进刚才那一条。这一页把 [`openapi.yaml`](openapi.yaml) 里分在几处的规矩排成一趟的先后；字段和答复以 `openapi.yaml` 为准。
 
-都是加的：已有的字段、码、句子一个不改。不带新字段的请求，答复和以前一样（重复时最多多一个 `attach_to`，不认识的客户端不读它）。
+都是加的：已有的字段、码、句子一个不改。不带新字段的请求，答复和以前一样，只有两处例外：重复时最多多一个 `attach_to`（不认识的客户端不读它）；存一条文字，它的字正是某条在世条目的 `clip_text` 时，现在答 `duplicate`（第 1 节）。
 
 ## 1. 先发指纹，没见过才发字
 
@@ -18,39 +18,50 @@
 
 - **没换过的旧剪贴板，字最多出设备一次。** 包括「先单独存成过一条文字、后来和网页一起按」：存文字条目时指纹就记下了。带着那段字的条目删掉或到期之后不再算「见过」，同一段字会再发一次。
 - 剪贴板里是一个网址时，按一段字认，不和链接条目互认。
+- `clip_key` 配了 `link` 以外的 `kind`，或者不是 64 位小写十六进制 → 400 `bad_request`，什么都不写；设备的 `last_save` 记 `refused`、`kind` 是请求里的那个、`reason: invalid`。
 - 剪贴板是这一趟唯一的东西：照原来的做，`kind: text`／`link` 直接存，不带 `clip_key`。存一条文字，它的字已经是某条在世条目的 `clip_text` → `duplicate`，`item_id` 是带着它的那一条。
 - 客户端先拦两种，拦下的连指纹也不发，链接照存：像密码、验证码的（`x-shared-rules.secret_like`）；超过 `clip_text_max_chars` 的（不截断，整段不存）。
 - `clip_key`、`clip_text` 不进日志，不出现在报错的句子里。
 
 ## 2. 核心怎么说「这是重复，可以补进上一条」（`attach_to`）
 
-答复是 `duplicate`、这一趟没有新东西要存（`clip` 不是 `wanted`）、那一条是链接或文字，并且它正是这台设备上一趟终局答复指的那一条（`Device.last_save.item_id`）、上一趟的结果是 `saved`／`duplicate`／`attached`、离上一趟不超过 `attach_window_minutes` → 答复里加 `attach_to`，值是那一条的 id。
+答复是 `duplicate`、这一趟没有新东西要存（`clip` 不是 `wanted`）、那一条是链接或文字，并且它正是这台设备上一趟终局答复指的那一条（`Device.last_save.item_id`）、离上一趟不超过 `attach_window_minutes` → 答复里加 `attach_to`，值是那一条的 id。
 
 - 钟是核心的。每一趟终局答复都把这台设备的「上一趟」改成这一趟。所以隔了 10 分钟以上再按同一样：这一下没有 `attach_to`，紧接着再按一下才有。
 - 答了 `clip: wanted` 的那一趟不给 `attach_to`：这一趟还在存新东西。字补上之后，设备上记的仍是链接那一条，再按一下补图补到它上面。
-- 客户端拿到 `attach_to` 才截屏 → `POST /v1/assets` → `PUT` → `complete` → `POST /v1/items/{id}/attachments`。
+- `attach_to` 是核心告诉客户端「这一下是重复按，可以截一张补进去」的记号，值就是同一个答复里的 `item_id`。
+- 客户端拿到 `attach_to` 才截屏 → `POST /v1/assets` → `PUT` → `complete` → `POST /v1/items/{id}/attachments`。这是客户端的规矩（第一下不截屏），不是核心的门：核心不记这一趟给没给过 `attach_to`，刚答 201 `saved` 的那一条也可以直接补图（第 3 节）。
+- 补图被拒（补图接口答的 400）之后：`last_save` 记 `refused`，仍带着被补那一条的 `item_id`。同一条在 `attach_window_minutes` 内可以再补，时限从这次被拒的答复算；再按一下照旧答 `duplicate` 加 `attach_to`。
+- 上传那几步被拒的不一样：申请上传、`complete`、`POST /v1/items` 被拒时核心不知道那张图是给哪一条的，`last_save` 不带 `item_id`。那之后再按一下只答 `duplicate`，紧接着的一下才有 `attach_to`，和隔了 10 分钟以上是同一种。
+- 已经满 `item_attachments_max` 张的条目照旧给 `attach_to`：客户端截屏、上传，补图答 `full`，再拿同一个 `asset_id` 另存一条。不给的话客户端就不截屏了。
 
 ## 3. 补一张图，或补那段字（`POST /v1/items/{id}/attachments`）
 
 请求体恰好一项：`{asset_id}` 补图，`{clip_text}` 补字。
 
-**谁能补、补到哪一条**（图和字同一条规矩）：任何档位的设备，只能补到这台设备上一趟终局答复指的那一条，而且在 `attach_window_minutes` 之内。那个 id 就是同一趟存入答复里的 `attach_to`（补图）或 `item_id`（补字）。别的 id（别人的、不存在的、过了时限的、不是上一趟的）、那一条已经不在世、往不是链接或文字的条目上补图、往不是链接的条目上补字 → 一律 403 `forbidden`，同一句话，不透露那一条在不在。
+**谁能补、补到哪一条**（图和字同一条规矩）：任何档位的设备，只能补到这台设备上一趟终局答复指的那一条，而且在 `attach_window_minutes` 之内。那个 id 就是它刚拿到的那个答复里的 `item_id`；有 `attach_to` 时是同一个 id。核心只有这一道门，不查这一趟给没给过 `attach_to`。别的 id（别人的、不存在的、过了时限的、不是上一趟的）、那一条已经不在世、往不是链接或文字的条目上补图、往不是链接的条目上补字 → 一律 403 `forbidden`，同一句话，不透露那一条在不在。先判门：过了门才看那张图或那段字（400）。
+
+请求体两项都带或都不带 → 400，不记 `last_save`。这个接口的 400、403 不留在 `Idempotency-Key` 下：同一把 key 再发，当新请求办，不重放；只重放成功的答复（200、201）。
 
 **补图**
 
 | 情形 | 答复 |
 |---|---|
 | 补上了 | 201 `added`，带 `asset_id` 和这一条的 `attachment_ids`；设备的 `last_save` 记成 `attached` |
-| 同一张图再补一次（新的 key） | 200 `already`，什么都不多写 |
-| 图不在了／还在传／放不下 | 400，句子是 `POST /v1/items` 对这三种现成的那三句 |
-| 不是图片四种类型之一 | 400 |
+| 同一张图再补一次（新的 key） | 200 `already`，什么都不多写。这一条已经满了也先答 `already` |
+| 图不在了／还在传／放不下 | 400，句子是 `POST /v1/items` 对这三种现成的那三句；设备的 `last_save` 记 `refused`、`kind: image`，带这一条的 `item_id`（还能再补，见第 2 节） |
+| 不是图片四种类型之一 | 400；`last_save` 同上一行 |
 | 这一条已有 `item_attachments_max` 张 | 200 `full`：不算错，什么都不加，不改设备的 `last_save`。同一个 `asset_id` 可以直接拿去另存一条（`POST /v1/items`，`kind: image`） |
 
 附图在它的条目在世时算进存储额度，一张图不管被几处引用只算一次。
 
 这个接口自己不答 409。带 `Idempotency-Key` 的请求上 409 `conflict` 只有一个意思：同一把 key 的那一次还在处理中；不是「满了」，也不是「这次没成」。
 
-存入时直接带图（`POST /v1/items` 的 `attachment_ids`）遇上 `duplicate`：和重复时别的一样，什么都不加，图也不加；要补走 `attach_to`。
+存入时直接带图（`POST /v1/items` 的 `attachment_ids`）：
+
+- 遇上 `duplicate`：和重复时别的一样，什么都不加，图也不加；要补走 `attach_to`。
+- 其中一张出了错：整趟 400 `bad_request`，什么都不写，链接或文字也不存。`last_save` 记 `refused`，`kind` 是请求的 `kind`（`link`／`text`：被拒的是这一趟存入，不是一张图），`reason` 用补图对同一种毛病的那个词：放不下 `no_room`、不在了 `file_gone`、还在传 `file_pending`、不是图片 `wrong_type`。
+- 配了 `image`／`file`、同一个 id 写两遍、超过 `item_attachments_max` 张：400，`reason` 记 `invalid`。
 
 **补字**
 
@@ -62,7 +73,7 @@
 
 ## 4. 读的一边
 
-- `Item.attachment_ids`：先补的在前，没有时是 `[]`；每张图用 `GET /v1/assets/{id}` 换下载地址。
+- `Item.attachment_ids`：存的时候一起带的图（照请求里的次序）在前，后来补的接着排、先补的在前；没有时是 `[]`；每张图用 `GET /v1/assets/{id}` 换下载地址。
 - `ItemDetail.clip_text`：和 `body` 分开显示，它不是网页的字。
 - 导出里条目带 `clip_text` 和 `attachment_ids`，图在 `files` 里；指纹不导出。
 - 给助手的上下文（`ItemContext.item`）带 `clip_text` 和 `attachments`。

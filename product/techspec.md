@@ -36,7 +36,7 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 
 ## 3 核心 API（短调用）
 
-`/v1`。分页用游标，limit 缺省 20、最多 100。调用不等待模型。攒存与交回必带 Idempotency-Key（7 天内同键返回第一次的应答）。
+`/v1`。分页用游标，limit 缺省 20、最多 100。调用不等待模型；唯一的例外是在条目的对话里提问（`POST /items/{id}/thread`，和 `POST /items/{id}/thread/{turn_id}` 的 `retry`）：用户问了，等的就是回答。攒存与交回必带 Idempotency-Key（7 天内同键返回第一次的应答）。
 
 **客户端**（权限：存入、读、管理，见 §7）
 
@@ -53,6 +53,7 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | GET /digests；GET /digests/{day}；POST /digests/{day}/read | 摘要列表、详情、标记读了 | 读 |
 | PUT、DELETE /deep-read-queue/{item_id} | 加入、移出深挖队列 | 读 |
 | POST /deep-dive-requests | 去深挖：返回开场话或链接 | 读 |
+| GET、POST、DELETE /items/{id}/thread；POST /items/{id}/thread/{turn_id} | 这一条上和内置助手的对话：读、问下一问并等回答、开始新对话；再问一次、停止、把一答存成笔记。每账户每天 50 问（运营者可改，0 是关），每台设备每分钟 10 问。条目详情的 `can_chat` 说对话开没开。见 [条目上的对话](item-thread.md) | 读 |
 | GET /notes；GET /notes/{id}；POST /notes | 列表、详情、用户贴回 | 读 |
 | POST /assets；POST /assets/{id}/complete；GET /assets/{id} | 申请上传、完成校验、预签名下载 | 存入 / 读 |
 | POST /device-codes；GET /device-codes/{code} | 短码（仅我们自己的客户端；公开、限流） | 无 |

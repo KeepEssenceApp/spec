@@ -29,6 +29,7 @@
 | 深挖队列 | 加了 `GET /v1/deep-read-queue`；另加只读的 `GET /v1/deep-read-queue/{item_id}`，读队列里的一条 | 笔记页要列出队列。列表不分页，只返回最新的一批；直达某一条时要能单独读到它的行和状态，而 `PUT` 会把不在队列里的条目加进去，不能拿来读 |
 | 条目的笔记 | `GET /v1/notes` 加了可选的 `item_id`，只返回这条条目交回的笔记；`NoteSummary` 每一篇都带 `item_id`（没有来源条目时是 `null`）；同一时间的笔记按 id 排，带不带 `q`、`item_id` 都一样 | 条目页和队列行要链到这条条目的笔记；原来只有 `GET /v1/notes/{id}` 的 `origin.item_id` 读得到这层关系，从条目找不到笔记 |
 | 条目上的对话 | `GET`、`POST`、`DELETE /v1/items/{id}/thread`，`POST /v1/items/{id}/thread/{turn_id}`；`ItemDetail.can_chat`；上限 `ask_per_user_per_day`、`ask_question_max_chars`、`thread_history_max_turns`。提问这一个调用等模型，是「调用不等待模型」唯一的例外。规则见 [条目上的对话](../product/item-thread.md) | 用户在条目页上就这一条问内置助手，对话留在这一条上（规则 D6 的例外）。只有内置助手答，没有点名别的助手的参数，也没有不存对话的那条路 |
+| 笔记是哪一问 | `NoteSummary` 和 `Note` 各加一项 `question`（字符串，可空、可没有）：这篇笔记是从条目上的对话里哪一问存下来的，换行压成一格，不带前缀。不是从对话里存的笔记没有这一项；旧的核心不发。正文不变，开头照旧是那一问 | 同一条上从对话存的几篇笔记，标题都是条目标题，列表上分不开。`excerpt` 是正文压成一行后的开头，问和答之间切不出边界；客户端不该去认正文的写法 |
 | 状态栏 | 加了 `GET /v1/status` | 规格把它和数量放在一起，这里分开 |
 | 汇总的上下文 | `GET /v1/assistant/digests/{day}/context` | 汇总的活不是一个条目 |
 | 助手查找 | `GET /v1/assistant/search`（工具 `search_digests_and_notes`） | 规格写了「助手可以在每日摘要和笔记里按文字查找」，没给接口 |

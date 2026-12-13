@@ -31,7 +31,7 @@
 | 电脑，Chromium 内核的浏览器 | 网页、扩展 | 网页（只有一种，不让选） | 不出现 |
 | 电脑，别的浏览器 | 网页（只有一种，不让选） | 网页（只有一种，不让选） | 不出现 |
 
-- **档位只限制扩展这一种。** 存入只要「只存入」档（契约里 `POST /v1/items` 是 `x-tier: save`），读档和管理档都能存入。安卓的分享菜单是装成应用的这个网页，用的就是这个浏览器里的这台设备，所以读档的安卓和管理档的安卓看到的一样：两种。扩展不同：它装好后要用短码允许，允许短码在「助手设置 › 设备」里，只有管理档能做（契约里 `x-tier: manage`），读档的设备走不通，所以不列。
+- **档位只限制扩展这一种。** 存入只要「只存入」档（契约里 `POST /v1/items` 是 `x-tier: save`），读档和管理档都能存入。安卓的分享菜单是装成应用的这个网页，用的就是这个浏览器里的这台设备，所以读档的安卓和管理档的安卓看到的一样：两种。扩展不同：它装好后要用短码允许，允许短码在「设置 › 设备」里，只有管理档能做（契约里 `x-tier: manage`），读档的设备走不通，所以不列。
 - **只存入档的设备没有「今天」**，只有存入的那一页，这一层不出现。
 - 顺序：先是在这个网页上存入（哪台设备都立刻能用），再是这台设备特有的那一种。
 - 设备按浏览器自己报的来认：安卓、iPhone 和 iPad、其余算电脑。
@@ -93,7 +93,7 @@
 |---|---|---|
 | 第 1 步，后面是下载的链接 | 下载、解压。还没上架任何商店。 | Download it and unpack it. It is not in any store yet. |
 | 第 2 步 | 在浏览器的扩展页打开开发者模式后加载。 | Load it from the browser's extensions page with developer mode on. |
-| 第 3 步，后面是「助手设置 › 设备」的链接 | 扩展会显示一个短码。用它在这里允许扩展： | The extension shows a short code. Allow the extension with it here: |
+| 第 3 步，后面是「设置 › 设备」的链接 | 扩展会显示一个短码。用它在这里允许扩展： | The extension shows a short code. Allow the extension with it here: |
 | 第 4 步 | 打开一个网页，点浏览器工具栏上的扩展按钮，就存入当前网页。 | Open a page and press the extension's button in the browser toolbar: the page you are on is saved. |
 
 不点名 Chrome、Edge、Brave 是「支持的浏览器」：只写 Chromium 内核，并照实写 Google Chrome 上存入尚未验证（internal-qa #87 的裁定）。

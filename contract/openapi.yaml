@@ -2676,6 +2676,7 @@ components:
             properties:
               item_id: { type: string }
               title: { type: string }
+              site: { type: [string, "null"], description: "Name of the source site, the same value as the item's `site`. Never the raw address. Null when the item has no source or was deleted." }
               line: { type: string }
               verdict: { $ref: "#/components/schemas/Verdict" }
               available: { type: boolean, description: False once the item was deleted; the line stays. }
@@ -2688,6 +2689,7 @@ components:
             properties:
               item_id: { type: string }
               title: { type: string }
+              site: { type: [string, "null"], description: "Name of the source site, the same value as the item's `site`. Never the raw address. Null when the item has no source or was deleted." }
               signal: { type: [string, "null"] }
               verdict: { $ref: "#/components/schemas/Verdict" }
               in_queue: { type: boolean }

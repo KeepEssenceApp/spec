@@ -2520,7 +2520,9 @@ components:
           enum: [video_only, app_only, login, not_found, null]
           description: >
             Why the content of the item could not be had, where the core knows it; optional, and absent or null
-            where it does not (and on an older core). The core decides it by rules on the item's address, from
+            where it does not (and on an older core). Only an item whose content was not had carries one
+            (`content_unavailable` true): where the content was had there is no reason, whatever became of the
+            item's video (`video_state`). The core decides it by rules on the item's address, from
             its one list of sources a reader cannot get into; no model has a say in it. `video_only`: the post
             is a video with little or nothing written beside it, and the video could not be read. `app_only`:
             the page opens only in the source's own app. `login`: the source asks for a login before it shows

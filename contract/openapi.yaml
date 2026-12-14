@@ -2594,8 +2594,13 @@ components:
         is little more than a title). Optional: absent when nothing was found, when the item is not such a post,
         and on an older core. It is not the item's content, neither the author's words nor what the video says,
         and it may be about something else: it is never part of `body`, `opening` or `recognized_text`, it does
-        not make an item count as read (`content_unavailable` is decided without it), the lookup by keyword does
-        not look in it, and lists and notifications do not carry it. Show it apart from `body` and
+        not make an item count as read (with the one exception that follows), the lookup by keyword does
+        not look in it, and lists and notifications do not carry it. The exception is a post of a source in the
+        core's one list of sources a reader cannot get into (the list `unavailable_reason` is decided from)
+        whose page was read, with no text of the client's saved beside it (`SaveRequest.text`), but whose
+        author wrote too little and which has no picture (`attachment_ids`): when the lookup found something
+        about it, it is not an item whose content could not be had (`content_unavailable`); it is one only
+        when the lookup found nothing either. Show it apart from `body` and
         `recognized_text`, under `shared_rules.auto_lookup.label` and with `shared_rules.auto_lookup.note`. An
         analysis may say something from an entry only in a point that begins with
         `shared_rules.auto_lookup.point_prefix` and holds the entry's `url`; the daily digest is written without

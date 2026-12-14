@@ -77,7 +77,10 @@
 
 ## 4. 读的一边
 
-- `Item.attachment_ids`：存的时候一起带的图（照请求里的次序）在前，后来补的接着排、先补的在前；没有时是 `[]`；每张图用 `GET /v1/assets/{id}` 换下载地址。
+- `Item.attachment_ids`：这一条的图，照来的先后排：存的时候一起带的图（照请求里的次序）在前，存完以后才来的接着排、先来的在前；没有时是 `[]`；每张图用 `GET /v1/assets/{id}` 换下载地址。
+  - 存完以后才来的有两种：客户端补的图（第 3 节），和核心读这一条的网页时替它留下的那张帖子封面。哪些来源的帖子留封面，在核心那一份「读不进去的来源」名单里（`unavailable_reason` 也是照它定的）；一条最多一张封面。
+  - 封面和别的图一样是这一条的图：占 `item_attachments_max` 里的一个位置，算进存储额度；这一条已经满了、或额度放不下，就不留。所以有封面的条目，客户端的图有了 `item_attachments_max` − 1 张，再补就答 `full`。
+  - 哪一张是封面，接口里不说；给助手的 `attachments` 里也一样。
 - `ItemDetail.clip_text`：和 `body` 分开显示，它不是网页的字。
 - 导出里条目带 `clip_text` 和 `attachment_ids`，图在 `files` 里；指纹不导出。
 - 给助手的上下文（`ItemContext.item`）带 `clip_text` 和 `attachments`。

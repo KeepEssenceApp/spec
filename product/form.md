@@ -245,7 +245,7 @@ Cheney 2026-11-27 定：现有界面以交互原型（设想稿，示例数据�
 
 | 部分 | 简版里 |
 |---|---|
-| 总结 | 固定的一句，用这一份原本该用的语言。中文：「这一份没能写出总结和睡前一问。条目都在下面，一条没少。」英文：「The summary and the question to sleep on couldn't be written for this one. Every item is still listed below.」 |
+| 总结 | 固定的一句，用这一份原本该用的语言。中文：「这一份没能写出总结和睡前一问。条目都在，一条没少。」英文：「The summary and the question to sleep on couldn't be written for this one. Every item is still here.」 |
 | 值得深挖的 | 解读判定为「值得深挖」、用户还没标也没加入深挖队列的条目，一条不少。每条的那一句话用解读的关键事实，原样、不截短；关键事实为空的，那一行只出标题，不留空行、不出占位的字 |
 | 其余的 | 和平常那份一样 |
 | 睡前一问 | 没有，整块不出：手机上不出「睡前一问」这个小标题和下面那段；电脑上左边那一列不出这一行，看到最后一条后「下一条」到头为止。不放占位的字 |

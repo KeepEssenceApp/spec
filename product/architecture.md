@@ -75,7 +75,7 @@ flowchart LR
 | items | id、类别（link / text / image / file）、来源、url_key、标题、开头、正文或 R2 键、内容哈希、pinned、expires_at、hard_expires_at（创建后 365 天）、queue_holds、dispatch_to、expiry_days、signal、claim_id、claim_expires_at、archived_at（空为未归档） | (user_id, created_at)；(expires_at) WHERE pinned=0；(claim_expires_at)；(user_id, url_key) |
 | item_tags | item_id、键（assistant / expiry / source）、值（封闭枚举）、设置者 | 跟条目；不存自由词 |
 | analyses | item_id（主键）、判定（三选一）、内容概述、关键事实、要点（≤3）、关联提示、助手、认领、调用 | 跟条目；交回即替换 |
-| digests | user_id + 本地日期（主键）、四部分（JSON）、助手、due_at、read_at | 不过期 |
+| digests | user_id + 本地日期（主键）、四部分（JSON）、助手（核心自己写的简版没有）、due_at、read_at | 不过期 |
 | deep_read_queue | id、item_id、状态（queued / reading / read）、精读助手、认领、最后动静 | 7 天无动静移出 |
 | deep_dive_requests | id、item_id、助手、开场话、最后动静 | 7 天无动静删除 |
 | notes | id、标题、正文、出处、助手、提交方（assistant / user）、调用 | 不过期 |
@@ -123,7 +123,7 @@ Cron 每小时；初筛与通知每分钟。
 - **归档清理**：由系统按内部策略执行。缺省是长期保留，清理策略待定（open #46）。清理前不展示、不通知。
 - **保留只推迟到期**：深挖队列中的条目 queue_holds>0 暂不归档；hard_expires_at 不变，过期前总寿命不超过一年。
 - **深挖与上传**：7 天无动静按 §3 移出或删除；认领过期清空 claim_id；上传未完成超过 1 小时删记录与对象。
-- **每日摘要**：用户本地 21:00 之后，当天有条目且无摘要，设 due_at；GET /assistant/work 出现「每日摘要」类活。漏掉的日子并入下一份。
+- **每日摘要**：用户本地 21:00 之后，当天有条目且无摘要，设 due_at；GET /assistant/work 出现「每日摘要」类活。漏掉的日子并入下一份。汇总归内置助手的那一份：模型为它答过两次都没写成，或到用户本地 23:30 还没写成（23:30 之前一条解读都没有的那一天先照常问一趟），核心不问模型、自己写一份简版（[form](form.md#简版)），这一天就不再有「每日摘要」类活。汇总归自带助手的不写。
 - **通知**：解读或精读交回时记进该用户的待发批次；初筛交回不记。每分钟检查：最后一次交回已过 30 秒，或第一次已过 10 分钟，就发一条。发之前去掉已处理和 notify 排除的条目，一条不剩就不发。只发给读档、管理档的设备；发送失败重试一次；地址失效删 push_targets。
 - **初筛**：每分钟取待初筛条目（≤10）交分派助手；超过 10 分钟未初筛，核心补缺省（缺省助手，expiry_days 30）。初筛完成不发通知（规则 A16）。
 

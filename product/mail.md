@@ -132,7 +132,7 @@ Subject: `Your KeepEssence sign-in code`
 - **同一封信发 HTML 和纯文本两份**（multipart）。纯文本不靠 HTML 也读得完，内容一字不差；验证码在纯文本里单独一行。
 - 两封信用**同一个头部**：品牌标志，下面一条细线。
 - 标志只用 `lockup/lockup-{en,zh}-black.png`（[品牌资源](https://github.com/KeepEssenceApp/marketing/tree/main/brand)），按邮件语言选中文或英文。不用 SVG（邮件客户端不认）。由网页应用作为静态文件发布：`{APP_ORIGIN}/brand/lockup-en-black.png`、`/brand/lockup-zh-black.png`；邮件里用绝对地址。显示高度 32 像素（宽度按图自己的比例：英文 137、中文 73 像素；图本身四周已带着金点直径那么宽的空白，不再另加），`alt` 写产品名：`Keep Essence`（英文）和 `精华`（中文）。图片不加载时，`alt` 和正文照样读得完。没配 `APP_ORIGIN` 时不放图，只留名字。核对这个地址要看 `Content-Type` 是 `image/png` 并且文件头是 PNG：网页应用对不存在的路径回 200 加页面（单页兜底），只看状态码会被骗。
-- 颜色只取 [tokens.css](../design/tokens.css) 的浅色值：背景 `#F9F6F4`，卡片 `#FFFDFC`，细线 `#D7D1CF`，字 `#252321`、`#45403D`、`#605B59`，验证码块 `#EEECEC`。圆角照 tokens.css（卡片 20 像素，验证码块 14 像素）。**邮件正文里没有金色**：金色只在标志的那颗点上。没有红色。
+- 颜色只取 [tokens.css](../design/tokens.css) 的浅色值：背景 `#F4F1EE`，卡片 `#FFFFFF`，细线 `#D7D1CF`，字 `#252321`、`#45403D`、`#605B59`，验证码块 `#EBE7E3`。圆角照 tokens.css（卡片 20 像素，验证码块 14 像素）。**邮件正文里没有金色**：金色只在标志的那颗点上。没有红色。
 - 内联样式，表格排版，宽度不超过 600 像素。不用外部字体、样式表、脚本。字体取 tokens.css 的系统字体栈。除了标志，不引用任何远程图片，没有跟踪图片，链接是原始地址，不经跳转。
 - 声明只用浅色（`color-scheme: light`），卡片是实色底：黑色标志始终在浅色底上。
 - 隐藏的预览文字：登录验证码那封写「请回到登录页输入验证码」，不是验证码。

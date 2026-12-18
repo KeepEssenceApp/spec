@@ -2150,6 +2150,7 @@ paths:
       tags: [authorization]
       operationId: authorize
       summary: Start of the authorization-code flow with PKCE (S256). Redirects the browser to the allow page.
+      description: Rate limited by the caller's address, then 429 `rate_limited` with `Retry-After`.
       security: []
       parameters:
         - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
@@ -2163,12 +2164,16 @@ paths:
       responses:
         "302": { description: To the allow page }
         "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 
   /oauth/token:
     post:
       tags: [authorization]
       operationId: token
       summary: Exchange a code, or rotate a refresh credential. Access lasts one hour.
+      description: >
+        Rate limited by the caller's address, then 429 `rate_limited` with `Retry-After`. That answer has
+        the error shape of every other operation; it is not an OAuth error.
       security: []
       requestBody:
         required: true
@@ -2187,12 +2192,14 @@ paths:
       responses:
         "200": { description: Credentials, content: { application/json: { schema: { type: object } } } }
         "400": { description: OAuth error, content: { application/json: { schema: { type: object } } } }
+        "429": { $ref: "#/components/responses/Error" }
 
   /oauth/revoke:
     post:
       tags: [authorization]
       operationId: revoke
       summary: Revoke a refresh credential (RFC 7009).
+      description: Rate limited by the caller's address, then 429 `rate_limited` with `Retry-After`.
       security: []
       requestBody:
         required: true
@@ -2205,6 +2212,7 @@ paths:
                 token: { type: string }
       responses:
         "200": { description: Done }
+        "429": { $ref: "#/components/responses/Error" }
 
   /mcp:
     post:

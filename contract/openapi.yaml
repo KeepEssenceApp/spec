@@ -55,9 +55,17 @@ info:
       operations marked `x-key: writer` are open to it as plain requests only).
       A tool takes the operation's path and query parameters by name and the body fields at the
       top level; the `Idempotency-Key` header becomes the argument `idempotency_key`.
-    - An address the core has nothing under answers 404, as plain text, and never a page of an
-      app that is served from the same host. An assistant that reads such an address is told
-      where to read how to connect (`getAssistantGuide`).
+    - An address that is no operation of this contract answers 404. Under the prefixes the
+      operations have (`/v1/`, `/oauth/`, `/mcp`, `/c/`, `/.well-known/oauth-`) that is 404
+      `not_found` in the error shape, as it always was. Any other address is left to an app
+      that is served from the same host, when there is one, and that app answers with one of
+      its pages only an address that looks like a page: its last part has no dot in it, and it
+      is not under `/.well-known/`. Every other address it has no file for (`/robots.txt`,
+      anything else under `/.well-known/`, a name that ends in `.json`) answers 404 as plain
+      text and never a page: one line, which tells an assistant that reads it where to read
+      how to connect (`getAssistantGuide`). `/` stays the app's page, and a file the app has
+      is answered as before. Where no app is served from the same host, an address outside
+      those prefixes answers that plain-text 404 as well.
     - `submit_result`: a result that breaks the field rules refuses the whole request with
       `invalid_result` and stores nothing; a result that is fine but not wanted (not in this
       claim, or already handed in under another claim) comes back as `accepted: false`.
@@ -127,6 +135,8 @@ x-limits:
   thread_history_max_turns: 10
   connect_credentials_per_user_per_day: 10
   # Keys (`createKey`). The first two bound misuse; they are not a limit the product speaks of.
+  # `keys_per_user_max` counts every key that works: those made with `createKey` and the devices
+  # with the save tier that `listKeys` lists as keys. A revoked key is not counted.
   keys_created_per_user_per_day: 20
   keys_per_user_max: 100
   key_name_max_chars: 40
@@ -147,9 +157,10 @@ x-switches:
       On: the core keeps, beside the hash of every key made from then on, one encrypted copy of
       it, and `copyKey` hands the key out again to a signed-in device with the manage tier. Off:
       no copy is made of a new key, `copyKey` answers 409, and every key has `can_copy` false.
-      Not settled (open point 3 of the keys section of the technical specification): what
-      becomes of the copies made while it was on, once it is switched off. Until it is, they
-      stay where they are and are handed out to nobody.
+      Switching it off removes, at that moment, every copy that was made while it was on: the
+      server then holds no copy of any key that could be decrypted. The keys themselves go on
+      working, by their hash; they can no longer be copied. Switching it on again brings no
+      copy back: a key made before then keeps `can_copy` false and can only be replaced.
   analyzer_key_delete:
     default: false
     description: >
@@ -550,9 +561,12 @@ paths:
       operationId: listDevices
       summary: Every connected client and assistant.
       description: >
-        One entry for each, as before keys existed. A device with the save tier that `listKeys` lists as a key is
-        here too, as the device it is. The assistant that stands for an `analyzer` key is here like any assistant.
-        A `writer` key made with `createKey` is no device and is not here.
+        One entry for each, as before keys existed, and one for every key that works, so that a client that knows
+        nothing of keys still shows each of them and can revoke it. A device with the save tier that `listKeys`
+        lists as a key is here as the device it is. The assistant that stands for an `analyzer` key is here like
+        any assistant. A `writer` key made with `createKey` is here as a client entry with the tier `save` and
+        without `client`, under the id of the key. Each of these three carries `key_id`. A revoked key is not
+        here.
       x-tier: manage
       responses:
         "200":
@@ -619,6 +633,13 @@ paths:
       tags: [devices]
       operationId: updateDevice
       summary: Rename a device or change its tier.
+      description: >
+        For an entry that is a key (`key_id`): a new name is the key's new name too, as `renameKey` gives it, and
+        is held to the limit of a key's name, `key_name_max_chars`: a longer one is 400 `bad_request`. For a
+        key made with `createKey`, a `tier` other than the one its entry has is 400 `bad_request`: the kind of
+        such a key cannot be changed. A device is not held to that: its tier is raised and lowered as before.
+        While it has the save tier it is listed as a `writer` key (`listKeys`); raised to the read or the manage
+        tier it is no longer a key and leaves that list; lowered to `save` again, it is back in it.
       x-tier: manage
       requestBody:
         required: true
@@ -640,6 +661,9 @@ paths:
       tags: [devices]
       operationId: revokeDevice
       summary: Revoke a device. Takes effect immediately; an assistant's claims are released.
+      description: >
+        For an entry that is a key (`key_id`), whichever of the three sorts `listDevices` names, this is
+        `revokeKey`: the key is revoked with it.
       x-tier: manage
       responses:
         "204": { description: Revoked }
@@ -773,7 +797,13 @@ paths:
         shortcut, the browser extension). Such a device is a `writer` key in this list, with
         its `source`; it keeps its own credential and everything the save tier allowed it. A
         device with the read or the manage tier is not a key of either kind
-        (`listDeviceGroups`). A revoked key is not listed. The newest key comes first.
+        (`listDeviceGroups`). The newest key comes first.
+
+        A revoked key stays in the list, after the keys that work, with `revoked_at` set: the
+        record of its use is kept (`revokeKey`) and this is where it is found. It is listed for
+        as long as a line of that record is left; when the last one is removed, its
+        `key_activity_days` over or cleared by the user, the key is no longer listed. A key
+        that is revoked while its record is empty is not listed at all.
 
         No answer of this operation, and no other answer but the two named at `createKey` and
         `copyKey`, holds the text of a key.
@@ -824,14 +854,14 @@ paths:
         fetches it with `copyKey` when the user asks for it. With `key_copy` off the core keeps
         no copy and could never give it again, so the answer holds it this once, as `key`. In
         both cases a client never shows the text on a screen: it can only be copied. The answer
-        is sent with `Cache-Control: no-store`, and the text is never written to a log.
-        Not settled (open point 1 of the keys section of the technical specification): how a
-        new key reaches the user while `key_copy` is off. What is written here holds until it
-        is.
+        is sent with `Cache-Control: no-store`, and the text is never written to a log. A key
+        whose text was lost while `key_copy` is off cannot be had again: it is revoked and
+        another one made.
 
         Only a device with the manage tier may call this. At most
         `keys_created_per_user_per_day` keys are made for one user in a day (429), and one user
-        has at most `keys_per_user_max` keys that work (409).
+        has at most `keys_per_user_max` keys that work (409): the devices with the save tier
+        that `listKeys` lists as keys are counted among them, a revoked key is not.
       x-tier: manage
       requestBody:
         required: true
@@ -868,7 +898,9 @@ paths:
       summary: Give a key another name. The key itself does not change.
       description: >
         For an `analyzer` key the assistant that stands for it takes the new name too. For a
-        key that is a device connected earlier, the device does.
+        key that is a device connected earlier, the device does. The other way round holds as
+        well: a name given through `updateAssistant` or `updateDevice` to the assistant or the
+        device of a key is the key's name. A revoked key cannot be renamed: 409.
       x-tier: manage
       requestBody:
         required: true
@@ -888,18 +920,28 @@ paths:
               schema: { $ref: "#/components/schemas/Key" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
     delete:
       tags: [keys]
       operationId: revokeKey
       summary: Revoke a key. It stops working at the very next request and cannot be brought back.
-      description: >
-        The hash and the encrypted copy are removed. For an `analyzer` key the assistant that
-        stands for it is disconnected as `revokeAssistant` does: its claims are released and
-        the steps it was named for fall back. For a key that is a device connected earlier,
-        that device is revoked as `revokeDevice` does. The record of the key's use is removed
-        with it. What was saved through the key stays. Not settled (open point 2 of the keys
-        section of the technical specification): whether the record goes at once, as written
-        here, or stays for its `key_activity_days`.
+      description: |
+        The hash and the encrypted copy are removed. Of the key itself only its revoked state
+        stays: what `listKeys` shows of it, with `revoked_at`, and nothing that opens
+        anything. For an `analyzer` key the assistant that stands for it is disconnected as
+        `revokeAssistant` does: its claims are released and the steps it was named for fall
+        back. For a key that is a device connected earlier, that device is revoked as
+        `revokeDevice` does. What was saved through the key stays.
+
+        The record of the key's use is not removed with it: what a revoked key did is what the
+        user wants to see then. Every line stays until its `key_activity_days` are over, a
+        kept title with it, and `listKeyActivity`, `clearKeyActivity` and
+        `clearKeyActivityEntry` answer for a revoked key as for any other. The key stays
+        listed for as long as a line is left (`listKeys`).
+
+        The same is done when the key is revoked from the other side: `revokeAssistant` or
+        `revokeDevice` on the assistant or the device of a key. Revoking a key that is revoked
+        already changes nothing and answers 204.
       x-tier: manage
       responses:
         "204": { description: Revoked }
@@ -919,9 +961,9 @@ paths:
         keeps it nowhere: not on a screen, not in a store of the browser, not in an address.
 
         409 while the switch `key_copy` is off, and 409 for a key the core keeps no copy of: a
-        device connected earlier, or a key made while the switch was off. Such a key cannot be
-        copied, only replaced by a new one (`createKey`); the old one works until it is
-        revoked.
+        device connected earlier, a key made while the switch was off or before it was last
+        switched off, and a revoked key. A key that works and has no copy cannot be copied,
+        only replaced by a new one (`createKey`); the old one works until it is revoked.
 
         At most `key_copies_per_user_per_hour` calls for one account in an hour, then 429 with
         `Retry-After`; a call answered 409 because the switch is off is not counted. Every
@@ -954,13 +996,20 @@ paths:
       operationId: listKeyActivity
       summary: The record of what was done with one key, the newest line first.
       description: |
-        Every call made with a key is written to the record of that key under the
-        `x-key-action` of its operation, with who came: the name the caller gave as
-        `clientInfo.name` when it began its session on the assistant endpoint
-        (`assistantEndpoint`), and without one the `User-Agent` of the request (at most 80
-        characters of either). A call that was refused (401, 403) is not written. A device
-        that is listed as a `writer` key is recorded the same way, from the day the record
-        exists; what it did before is not in it.
+        A call made with a key is written to the record of that key under the `x-key-action`
+        of its operation, with who came: the name the caller gave as `clientInfo.name` at
+        `initialize` on the assistant endpoint, when its request carries the `Mcp-Session-Id`
+        it was given there (`assistantEndpoint`), and otherwise the `User-Agent` of the
+        request (at most 80 characters of either). It is written when it was answered without
+        an error: a call that was refused (401, 403), or answered with any other error, leaves
+        no line and is not a use of the key. A device that is listed as a `writer` key is
+        recorded the same way, from the day the record exists; what it did before is not in
+        it.
+
+        An operation that is marked `x-key` and has no `x-key-action` (`requestUpload`,
+        `completeUpload`: they carry the bytes of a save, and the save is written when it is
+        made) leaves no line. It is a use of the key all the same: it moves `last_used_at`,
+        and leaves `last_used_by` and `last_action` as they were.
 
         Two kinds of line. Reading and working (`read`, `analyze`) are merged: one line for a
         day, an action and a caller, with how often and when last. For one key and one day at
@@ -977,7 +1026,9 @@ paths:
 
         A line is removed `key_activity_days` days after its day (a merged line) or its moment
         (a line of its own), a kept title with it; the user can remove one line or all of them
-        sooner (`clearKeyActivityEntry`, `clearKeyActivity`).
+        sooner (`clearKeyActivityEntry`, `clearKeyActivity`). Revoking the key removes none:
+        the record of a revoked key is read and cleared here like any other, until its last
+        line is gone.
       x-tier: manage
       parameters:
         - { $ref: "#/components/parameters/Cursor" }
@@ -998,7 +1049,9 @@ paths:
       tags: [keys]
       operationId: clearKeyActivity
       summary: Remove every line of the record of one key, the kept titles with them.
-      description: The key itself is not changed and keeps working; `last_used_at`, `last_used_by` and `last_action` of the key stay.
+      description: >
+        The key keeps working. Its `last_used_by` and `last_action` are emptied with the record; `last_used_at`
+        stays. A revoked key whose record is cleared is no longer listed (`listKeys`).
       x-tier: manage
       responses:
         "204": { description: Removed }
@@ -1012,7 +1065,10 @@ paths:
       tags: [keys]
       operationId: clearKeyActivityEntry
       summary: Remove one line of the record of one key.
-      description: A merged line that is removed starts again from nothing when the same caller does the same thing later that day.
+      description: >
+        A merged line that is removed starts again from nothing when the same caller does the same thing later
+        that day. `last_used_at`, `last_used_by` and `last_action` of the key stay as they are. When it was the
+        last line of a revoked key, that key is no longer listed (`listKeys`).
       x-tier: manage
       responses:
         "204": { description: Removed }
@@ -1325,7 +1381,9 @@ paths:
 
         A key (`x-key`) is a caller of its own here, as a device is: the item is the one the last
         final answer to that key named, within the same window, and the gate is the same. A key
-        can add to no other item, whatever its kind.
+        can add to no other item, whatever its kind. As a tool (`add_item_attachment`) the
+        operation takes `id` and `idempotency_key`, and `asset_id` and `clip_text` as two
+        optional arguments of which exactly one is given: both, or neither, is the same 400.
 
         A 400 or a 403 of this operation is not kept under the `Idempotency-Key`: the same key sent
         again is handled as a new request. Only an answer that succeeded (200, 201) is replayed.
@@ -1372,9 +1430,10 @@ paths:
       x-key-action: attach
       x-mcp-tool: add_item_attachment
       x-mcp-description: >
-        Add one picture that is already uploaded (`asset_id`) to the item you have just saved,
-        within ten minutes of saving it. Any other item is refused. `idempotency_key` is a
-        value of your own, a new one for each picture.
+        Add to the item you have just saved, within ten minutes of saving it: one picture that
+        is already uploaded (`asset_id`), or the copied text whose fingerprint that save asked
+        for (`clip_text`). Give exactly one of the two. Any other item is refused.
+        `idempotency_key` is a value of your own, a new one for each call.
       security:
         - deviceCredential: []
         - key: []
@@ -1385,17 +1444,14 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-                - type: object
-                  required: [asset_id]
-                  additionalProperties: false
-                  properties:
-                    asset_id: { type: string }
-                - type: object
-                  required: [clip_text]
-                  additionalProperties: false
-                  properties:
-                    clip_text: { type: string, maxLength: 200000 }
+              type: object
+              description: "Exactly one of the two fields: a body with both, or with neither, is 400."
+              additionalProperties: false
+              minProperties: 1
+              maxProperties: 1
+              properties:
+                asset_id: { type: string, description: "A picture: the id of a file of this user that is stored. Not together with `clip_text`." }
+                clip_text: { type: string, maxLength: 200000, description: "The copied text whose fingerprint the save answered `wanted`. Not together with `asset_id`." }
       responses:
         "200":
           description: Already there (`already`), or the item has all the pictures it can take (`full`). Nothing was written.
@@ -2170,7 +2226,9 @@ paths:
         Settings, daily digests, notes with their sources and origin, and the items that still exist with their
         analyses and tags. Items that are no longer shown are not included. File contents are not included: each
         file is listed with its name, type and size, and is downloaded separately through `GET /v1/assets/{id}`.
-        Keys and the record of their use are not included. The document is streamed.
+        The user's keys are included as `listKeys` lists them, each with its name, its kind, when it was made and
+        last used and whether it is revoked, and with the record of its use. The text of a key, its hash and its
+        encrypted copy are never included. The document is streamed.
       x-tier: manage
       responses:
         "200":
@@ -2325,6 +2383,10 @@ paths:
       tags: [settings]
       operationId: updateAssistant
       summary: Rename an assistant or change which steps it may do.
+      description: >
+        For the assistant that stands for an `analyzer` key (`key_id`): a new name is the key's new name too, as
+        `renameKey` gives it. `steps` that differ from the ones it has are 400 `bad_request`: what such a key may
+        do is what `x-key` says, for every key of its kind alike, and it cannot be taken away step by step.
       x-tier: manage
       requestBody:
         required: true
@@ -2341,11 +2403,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Assistant" }
+        "400": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
     delete:
       tags: [settings]
       operationId: revokeAssistant
       summary: Disconnect an assistant. Its claims are released at once.
+      description: >
+        For the assistant that stands for an `analyzer` key (`key_id`), this is `revokeKey`: the key is revoked
+        with it.
       x-tier: manage
       responses:
         "204": { description: Revoked }
@@ -2936,12 +3002,16 @@ paths:
         before. A tool called outside that list comes back as an error result that carries the
         403 its operation answers.
 
-        **Who came.** The answer to `initialize` carries an `Mcp-Session-Id` header. A caller
-        that sends the header back on its later requests, as the protocol asks, is written to
-        the record of the key's use under the `clientInfo.name` it gave at `initialize`; a
-        request without it is written under its `User-Agent`. The header is not a credential:
-        without the key it opens nothing. One that was not given for the key of the request is
-        passed over, and the request is written under its `User-Agent`.
+        **Who came.** The answer to `initialize` carries an `Mcp-Session-Id` header, for every
+        caller, one with an assistant's credential included. It holds the name the caller gave
+        as `clientInfo.name` (at most 80 characters), signed by the core. A caller that sends
+        the header back on its later requests, as the protocol asks, is written to the record
+        of a key's use under that name (`listKeyActivity`). A request without the header, or
+        with one the core did not sign, is answered like any other and is written under its
+        `User-Agent` (at most 80 characters): a header that does not verify refuses nothing,
+        its name is just not taken. The header only says who came. It is not a session and
+        not a credential: the core keeps nothing for it, and without a key or a credential it
+        opens nothing.
 
         **401.** No credential, or one that is unknown, revoked or run out: 401 in the error
         shape of every operation. The `WWW-Authenticate` header points at the protected
@@ -3112,6 +3182,7 @@ components:
         last_used_at: { type: [string, "null"], format: date-time }
         notifications: { type: boolean, description: Whether this device registered for notifications. }
         this_device: { type: boolean }
+        key_id: { type: [string, "null"], description: "Set when this entry is a key (`listKeys`): the id of that key. A device with the save tier that is listed as a `writer` key, a `writer` key made with `createKey` (it has no `client`), and the assistant that stands for an `analyzer` key. Renaming the entry renames the key, revoking it revokes the key. Null for every other entry. Absent on an older core." }
         last_save:
           oneOf: [{ $ref: "#/components/schemas/LastSave" }, { type: "null" }]
           description: |
@@ -3218,7 +3289,7 @@ components:
 
     Key:
       type: object
-      required: [id, name, kind, masked, source, created_at, last_used_at, last_used_by, last_action, can_copy]
+      required: [id, name, kind, masked, source, created_at, last_used_at, last_used_by, last_action, can_copy, revoked_at]
       description: >
         One key, as a page lists it. It never holds the text of the key.
       properties:
@@ -3234,11 +3305,12 @@ components:
             `extension`, and whichever other client holds the save tier. A client shows a value it has no words
             for without naming a source.
         created_at: { type: string, format: date-time }
-        last_used_at: { type: [string, "null"], format: date-time, description: Null until the key is used. }
-        last_used_by: { type: [string, "null"], description: "Who came last: `client` of the newest line of its record, as it was when written. Null until the key is used, and for a use that came before this field existed." }
-        last_action: { oneOf: [{ $ref: "#/components/schemas/KeyAction" }, { type: "null" }], description: "What was done last. Never `copy`: a copy is not a use of the key." }
-        can_copy: { type: boolean, description: "Whether `copyKey` would hand this key out now: the switch `key_copy` is on and the core keeps an encrypted copy of it. False for a device connected earlier and for a key made while the switch was off: such a key can only be replaced." }
-        assistant_id: { type: [string, "null"], description: "For an `analyzer` key, the id of the assistant that stands for it in `listAssistants` and in `Settings.roles`. Null for a `writer` key." }
+        last_used_at: { type: [string, "null"], format: date-time, description: "When the key was last used: the last call made with it that was answered without an error, whichever operation it was. Null until then. A copy of the key (`copyKey`) is not a use and does not move it." }
+        last_used_by: { type: [string, "null"], description: "Who came last: the `client` of the last use that was written to its record, as it was written then. A copy of the key is not a use: the line of a copy never sets it. Null until such a use, when that caller gave no name, after the record was cleared (`clearKeyActivity`), and for a use that came before this field existed." }
+        last_action: { oneOf: [{ $ref: "#/components/schemas/KeyAction" }, { type: "null" }], description: "What was done last, of what is written to its record. Never `copy`: a copy is not a use of the key. Null until then, and after the record was cleared (`clearKeyActivity`)." }
+        can_copy: { type: boolean, description: "Whether `copyKey` would hand this key out now: the switch `key_copy` is on and the core keeps an encrypted copy of it. False for a device connected earlier, for a key made while the switch was off or before it was last switched off, and for a revoked key. A key that works and cannot be copied can only be replaced." }
+        assistant_id: { type: [string, "null"], description: "For an `analyzer` key, the id of the assistant that stands for it in `listAssistants` and in `Settings.roles`. Null for a `writer` key. For a revoked key, the id it had: that assistant is disconnected and no longer in `listAssistants`." }
+        revoked_at: { type: [string, "null"], format: date-time, description: "Null for a key that works. Set for a revoked key: when it was revoked. Such a key opens nothing; it is listed only for the record of its use, for as long as a line of that record is left (`listKeys`)." }
 
     KeyActivityEntry:
       type: object
@@ -3250,7 +3322,7 @@ components:
         id: { type: string, description: "Names the line in `clearKeyActivityEntry`." }
         type: { type: string, enum: [daily, single] }
         action: { $ref: "#/components/schemas/KeyAction" }
-        client: { type: [string, "null"], description: "Who came: the `clientInfo.name` of the caller's session, or the `User-Agent` of the request. For a `copy` line, the name of the device that copied. Null on the merged line that takes the callers beyond `key_activity_clients_per_day`, and when the caller gave neither." }
+        client: { type: [string, "null"], description: "Who came: the `clientInfo.name` the caller gave at `initialize`, when its request carried the `Mcp-Session-Id` it was given there, and otherwise the `User-Agent` of the request; at most 80 characters of either. For a `copy` line, the name of the device that copied. Null on the merged line that takes the callers beyond `key_activity_clients_per_day`, and when the caller gave neither." }
         day: { $ref: "#/components/schemas/Day", description: "`daily` only: the day, in the user's time zone." }
         count: { type: integer, minimum: 1, description: "`daily` only: how many calls." }
         last_at: { type: string, format: date-time, description: "`daily` only: when the last of them came." }
@@ -3697,7 +3769,7 @@ components:
         last_seen_at: { type: [string, "null"], format: date-time }
         runs_at: { type: [string, "null"], description: "Where the content is sent. Null for an assistant with a connect credential and for one that stands for a key: the core does not know where it runs." }
         fixed_credential: { type: boolean, description: "True for an assistant that was created with a connect credential, false for every other one, the built-in ones and those that stand for a key included. Always sent." }
-        key_id: { type: [string, "null"], description: "The `analyzer` key this assistant stands for (`createKey`); null for every other assistant. It is renamed and revoked with its key. Absent on an older core." }
+        key_id: { type: [string, "null"], description: "The `analyzer` key this assistant stands for (`createKey`); null for every other assistant. It is renamed and revoked with its key, and the key with it (`updateAssistant`, `revokeAssistant`); its steps cannot be changed. Absent on an older core." }
         client_name: { type: [string, "null"], description: "The name the assistant's own side gave when it registered with the authorization server; null when it gave none, and for an assistant that did not come through the allow page. Absent on an older core." }
         status:
           type: string
@@ -3838,6 +3910,22 @@ components:
           type: array
           description: Every stored file of the account. Contents are not included.
           items: { $ref: "#/components/schemas/ExportFile" }
+        keys:
+          type: array
+          description: "The user's keys as `listKeys` lists them, the revoked ones that are still listed among them, oldest first. Never the text of a key, its hash or its encrypted copy. Absent in a document made by an older core."
+          items:
+            type: object
+            required: [name, kind, created_at, last_used_at, revoked, activity]
+            properties:
+              name: { type: string }
+              kind: { $ref: "#/components/schemas/KeyKind" }
+              created_at: { type: string, format: date-time }
+              last_used_at: { type: [string, "null"], format: date-time }
+              revoked: { type: boolean }
+              activity:
+                type: array
+                description: "The record of its use, every line that is kept, the newest first, as `listKeyActivity` gives it."
+                items: { $ref: "#/components/schemas/KeyActivityEntry" }
 
     ExportFile:
       type: object

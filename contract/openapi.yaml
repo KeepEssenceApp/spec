@@ -57,7 +57,8 @@ info:
       top level; the `Idempotency-Key` header becomes the argument `idempotency_key`.
     - An address that is no operation of this contract answers 404. Under the prefixes the
       operations have (`/v1/`, `/oauth/`, `/mcp`, `/c/`, `/.well-known/oauth-`) that is 404
-      `not_found` in the error shape, as it always was. Any other address is left to an app
+      `not_found` in the error shape, as it always was. A prefix a deployment has of its own
+      besides these (`/admin/`, for example) is not under this rule. Any other address is left to an app
       that is served from the same host, when there is one, and that app answers with one of
       its pages only an address that looks like a page: its last part has no dot in it, and it
       is not under `/.well-known/`. Every other address it has no file for (`/robots.txt`,
@@ -136,7 +137,8 @@ x-limits:
   connect_credentials_per_user_per_day: 10
   # Keys (`createKey`). The first two bound misuse; they are not a limit the product speaks of.
   # `keys_per_user_max` counts every key that works: those made with `createKey` and the devices
-  # with the save tier that `listKeys` lists as keys. A revoked key is not counted.
+  # with the save tier that `listKeys` lists as keys. A revoked key is not counted, and neither is
+  # a device whose credential has stopped working by idleness (`Key.expired`).
   keys_created_per_user_per_day: 20
   keys_per_user_max: 100
   key_name_max_chars: 40
@@ -634,12 +636,15 @@ paths:
       operationId: updateDevice
       summary: Rename a device or change its tier.
       description: >
-        For an entry that is a key (`key_id`): a new name is the key's new name too, as `renameKey` gives it, and
-        is held to the limit of a key's name, `key_name_max_chars`: a longer one is 400 `bad_request`. For a
+        For an entry that is a key (`key_id`): a new name is the key's new name too, as `renameKey` gives it. The
+        name of a key made with `createKey` is held to the limit of a key's name, `key_name_max_chars`: a longer
+        one is 400 `bad_request`. A device keeps the limit its name has had, 60 characters, also while it is
+        listed as a key. For a
         key made with `createKey`, a `tier` other than the one its entry has is 400 `bad_request`: the kind of
         such a key cannot be changed. A device is not held to that: its tier is raised and lowered as before.
         While it has the save tier it is listed as a `writer` key (`listKeys`); raised to the read or the manage
-        tier it is no longer a key and leaves that list; lowered to `save` again, it is back in it.
+        tier it is no longer a key and leaves that list; lowered to `save` again, it is back in it. The record
+        of its use stays under its id all the while (`listKeyActivity`).
       x-tier: manage
       requestBody:
         required: true
@@ -799,6 +804,11 @@ paths:
         device with the read or the manage tier is not a key of either kind
         (`listDeviceGroups`). The newest key comes first.
 
+        A device goes by the rule a device has always had: idle for `device_idle_days`, its
+        credential stops working. Such a device stays in this list where it was, with `expired`
+        true, until it is revoked, and is not counted in `keys_per_user_max`. A key made with
+        `createKey` does not expire, however long it is idle.
+
         A revoked key stays in the list, after the keys that work, with `revoked_at` set: the
         record of its use is kept (`revokeKey`) and this is where it is found. It is listed for
         as long as a line of that record is left; when the last one is removed, its
@@ -861,7 +871,8 @@ paths:
         Only a device with the manage tier may call this. At most
         `keys_created_per_user_per_day` keys are made for one user in a day (429), and one user
         has at most `keys_per_user_max` keys that work (409): the devices with the save tier
-        that `listKeys` lists as keys are counted among them, a revoked key is not.
+        that `listKeys` lists as keys are counted among them, a revoked key and a device that
+        is `expired` are not.
       x-tier: manage
       requestBody:
         required: true
@@ -901,6 +912,10 @@ paths:
         key that is a device connected earlier, the device does. The other way round holds as
         well: a name given through `updateAssistant` or `updateDevice` to the assistant or the
         device of a key is the key's name. A revoked key cannot be renamed: 409.
+
+        The name of a key made with `createKey` is held to `key_name_max_chars`: a longer one is
+        400 `bad_request`. A key that is a device connected earlier keeps the limit a device's
+        name has had, 60 characters, here as in `updateDevice`.
       x-tier: manage
       requestBody:
         required: true
@@ -911,7 +926,7 @@ paths:
               additionalProperties: false
               required: [name]
               properties:
-                name: { type: string, minLength: 1, maxLength: 40 }
+                name: { type: string, minLength: 1, maxLength: 60 }
       responses:
         "200":
           description: The key as it is now
@@ -1005,6 +1020,28 @@ paths:
         no line and is not a use of the key. A device that is listed as a `writer` key is
         recorded the same way, from the day the record exists; what it did before is not in
         it.
+
+        On the assistant endpoint a call is a tool call. Three cases there, side by side:
+
+        - `initialize`, `tools/list` and any other request of the protocol that calls no tool,
+          answered without an error: no line, and a use of the key all the same. It moves
+          `last_used_at` and sets `last_used_by` to who came, and leaves `last_action` as it
+          was. So a key an assistant has connected with shows as used before the first tool
+          is called.
+        - A tool call that comes back as an error result: it was answered with an error,
+          though the status of the HTTP response is 200. No line, and not a use: nothing of
+          the key moves.
+        - A request that is refused (401, 403): no line, and not a use.
+
+        A save that is answered `duplicate` was done: it is written like any save, with the id
+        of the item it names, and is a use.
+
+        A device that is raised from the save tier (`updateDevice`) leaves `listKeys`, and its
+        record stays: what was written is read and cleared under the same id as before, here
+        and with `clearKeyActivity` and `clearKeyActivityEntry`, and is removed after its
+        `key_activity_days` like any other. While its tier is higher nothing is written: the
+        calls of a device are no part of the record of a key. Lowered to `save` again, it goes
+        on in the same record.
 
         An operation that is marked `x-key` and has no `x-key-action` (`requestUpload`,
         `completeUpload`: they carry the bytes of a save, and the save is written when it is
@@ -3289,7 +3326,7 @@ components:
 
     Key:
       type: object
-      required: [id, name, kind, masked, source, created_at, last_used_at, last_used_by, last_action, can_copy, revoked_at]
+      required: [id, name, kind, masked, source, created_at, last_used_at, last_used_by, last_action, can_copy, expired, revoked_at]
       description: >
         One key, as a page lists it. It never holds the text of the key.
       properties:
@@ -3305,11 +3342,12 @@ components:
             `extension`, and whichever other client holds the save tier. A client shows a value it has no words
             for without naming a source.
         created_at: { type: string, format: date-time }
-        last_used_at: { type: [string, "null"], format: date-time, description: "When the key was last used: the last call made with it that was answered without an error, whichever operation it was. Null until then. A copy of the key (`copyKey`) is not a use and does not move it." }
-        last_used_by: { type: [string, "null"], description: "Who came last: the `client` of the last use that was written to its record, as it was written then. A copy of the key is not a use: the line of a copy never sets it. Null until such a use, when that caller gave no name, after the record was cleared (`clearKeyActivity`), and for a use that came before this field existed." }
+        last_used_at: { type: [string, "null"], format: date-time, description: "When the key was last used: the last call made with it that was answered without an error, whichever operation it was, or the last request on the assistant endpoint that called no tool (`initialize`, `tools/list`); `listKeyActivity` says what is a use. Null until then: a key that was only ever refused shows as never used. A copy of the key (`copyKey`) is not a use and does not move it." }
+        last_used_by: { type: [string, "null"], description: "Who came last: the `client` of the last use that was written to its record, as it was written then, or who came with the last request on the assistant endpoint that called no tool (`initialize`, `tools/list`), whichever is later. A copy of the key is not a use: the line of a copy never sets it. Null until such a use, when that caller gave no name, after the record was cleared (`clearKeyActivity`), and for a use that came before this field existed." }
         last_action: { oneOf: [{ $ref: "#/components/schemas/KeyAction" }, { type: "null" }], description: "What was done last, of what is written to its record. Never `copy`: a copy is not a use of the key. Null until then, and after the record was cleared (`clearKeyActivity`)." }
         can_copy: { type: boolean, description: "Whether `copyKey` would hand this key out now: the switch `key_copy` is on and the core keeps an encrypted copy of it. False for a device connected earlier, for a key made while the switch was off or before it was last switched off, and for a revoked key. A key that works and cannot be copied can only be replaced." }
         assistant_id: { type: [string, "null"], description: "For an `analyzer` key, the id of the assistant that stands for it in `listAssistants` and in `Settings.roles`. Null for a `writer` key. For a revoked key, the id it had: that assistant is disconnected and no longer in `listAssistants`." }
+        expired: { type: boolean, description: "True only for a device connected earlier that is listed as a `writer` key and has been idle for `device_idle_days`: the core no longer accepts its credential. Such a key opens nothing, is not counted in `keys_per_user_max`, and stays listed until it is revoked. Always false for a key made with `createKey`: such a key does not expire." }
         revoked_at: { type: [string, "null"], format: date-time, description: "Null for a key that works. Set for a revoked key: when it was revoked. Such a key opens nothing; it is listed only for the record of its use, for as long as a line of that record is left (`listKeys`)." }
 
     KeyActivityEntry:

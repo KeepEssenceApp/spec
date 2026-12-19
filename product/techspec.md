@@ -31,6 +31,8 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | 认领（claims） | 助手领走一份活 | 空闲 → 持有（有期限）→ 交回，或过期后 claim_id 清空 |
 | 助手（devices 类别 assistant、oauth_grants） | 外部助手的身份与步骤权限 | 授权 → 撤销（撤销即时，同事务释放认领） |
 | 设备（devices） | 客户端或助手的登录实例 | 授权 → 撤销；空闲 90 天失效（#42） |
+| 钥匙（keys） | 用户给助手建的固定凭据，两种：存入、解读（§12）。之前接入的只存入档设备也算存入钥匙 | 建 → 撤销（即时）。不过期 |
+| 钥匙的使用记录 | 拿一把钥匙做过什么：读和干活按天合并，改动逐条（§12.5） | 留 30 天；用户可以提前清一条或全部；钥匙撤销时一起删（待定，§12.9 第 2 项） |
 | 资产（assets） | 图片与文件的 R2 对象 | 上传中 → 完成；引用为零时删 |
 | 用量（usage_records） | 每次助手调用的数字 | 只增不改 |
 
@@ -59,11 +61,17 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | POST /device-codes；GET /device-codes/{code} | 短码（仅我们自己的客户端；公开、限流） | 无 |
 | POST /device-codes/{code}/approve | 批准接入 | 管理 |
 | GET、PATCH、DELETE /devices/{id} | 列表、改名或改权限、撤销 | 管理 |
+| GET /device-groups；PATCH、DELETE /device-groups/{id}；POST /device-groups/stale/revoke | 登录过的设备，同类型同名并成一行：清单、改名、撤一行、把很久没用的都撤掉（先列出、再确认）。见 §12.6 | 管理 |
+| GET、POST /keys；PATCH、DELETE /keys/{id} | 钥匙：清单（连同三个开关在这个部署里的实际值）、建、改名、撤销。见 §12 | 管理 |
+| POST /keys/{id}/copy | 复制钥匙。开关 `key_copy` 开着才可用，缺省关 | 管理 |
+| GET、DELETE /keys/{id}/activity；DELETE /keys/{id}/activity/{entry_id} | 一把钥匙的使用记录：读、清全部、清一条 | 管理 |
 | PUT、DELETE /devices/me/push | 登记、取消通知地址 | 读 |
 | GET、PATCH /settings；GET、POST、PATCH、DELETE /assistants | 规则、缺省助手、寿命档位、通知设置；助手清单与步骤 | 管理 |
 | GET /calendar?month=；GET /stats；GET /usage | 月历；数量；用量 | 读；用量需管理 |
 
 **助手**（REST 与 MCP 工具一一对应，完整见 [architecture](architecture.md) §4）：GET /assistant/work、claim_work、renew_claim、release_claim、get_rules、get_context、submit_result、list_deep_dive_candidates、register_deep_dive、save_note。超出授权步骤返回 403。分派助手只用 claim_work（triage）和 submit_result（只含标签）。
+
+**钥匙**：契约里标了 `x-key` 的接口（上面两组里的一部分）也认 `Authorization: Bearer <钥匙>`，哪一种钥匙能调哪一个见 §12.3；没标的，钥匙一律 403。`GET /llms.txt` 是给助手读的一页纯文本，公开（§12.7）。
 
 ## 4 存储
 
@@ -108,7 +116,8 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 - **三档权限**：存入、读、管理。助手的权限是步骤（claim_work、submit_result 等），超出返回 403。
 - **客户端接入**：短码（仅我们自己的客户端）；批准后一次性返回令牌。
 - **助手接入**：OAuth 授权页，不显示短码（#26）。助手持有长期刷新凭据（不过期、每次轮换、可撤销），换取 1 小时的访问凭据。撤销即时，每次请求查 D1。
-- **设备失效**：空闲 90 天失效（#42）。
+- **钥匙**：助手用钥匙接入（§12）。两种：存入、解读；用户自建，不过期，撤销即时。`/mcp` 和标了 `x-key` 的接口认 `Authorization: Bearer <钥匙>`。上一条的 OAuth 和接入凭据留着，照常可用，不主推。
+- **设备失效**：空闲 90 天失效（#42）。钥匙不因为空闲失效。
 - **缺省请求档位**：存入的入口只请求存入；手机与网页请求管理；墨水屏请求读（#21）。
 
 ## 8 认领
@@ -158,6 +167,110 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 
 其余见 open。
 
+## 12 固定钥匙
+
+2026-12-19，spec#66。接口的形状以[契约](../contract/openapi.yaml)为准，这一节说做法和理由；规则是 [rules](rules.md) B8、D9、E1。界面上的字、给助手的那段话、对外的页面（隐私页、删除说明）都不在这一节里定。
+
+### 12.1 两种钥匙
+
+- 用户在管理档的设备上自己建（`POST /v1/keys`，只问种类和名字），自己起名，名字不要求不重。钥匙不过期、不续期；撤销（`DELETE /v1/keys/{id}`）之后同一把钥匙的下一次请求就是 401。种类建了不能改。
+- **存入**（`writer`）：只能存。`/mcp` 上它只有一个工具 `save_item`。
+- **解读**（`analyzer`）：条目上的事全给，管理账户的事一律不给（12.3）。它同时是用户的一只助手（定时型，解读、汇总、精读、深挖四步都可以），所以规则和设置里能把活指给它；它在助手清单里用钥匙的名字，改名、撤销都跟着钥匙走。
+- 怎么带：`Authorization: Bearer <钥匙>`。`/mcp` 认，契约里标了 `x-key` 的接口也认。没标 `x-key` 的接口，钥匙一律 403，不管那个接口是哪一档。
+- **之前接入的**：只存入档的设备（快捷指令、扩展的短码，和别的只存入档客户端）在 `GET /v1/keys` 里算存入钥匙，`source` 说它是哪一种客户端；它的凭据、档位、能调的接口一样都不变（规则 C4）。只有读档的设备两种都不算。读档、管理档的设备不是钥匙，在 `GET /v1/device-groups`（12.6）。
+- **OAuth 那条路**（发现、动态登记、授权、换取、撤销）和接入凭据（`POST /v1/assistants/credentials`）原样留着，不主推。它们接进来的助手在 `GET /v1/assistants` 里多三项：`client_name`、`status`（`in_use` 在用、`renewal_only` 只剩续期、`ended` 已失效）、`key_id`。
+
+### 12.2 存法和「复制钥匙」
+
+- 验钥匙只比哈希（SHA-256），和现有的凭据一样。钥匙那一行另存开头几位和末四位，只为拼 `masked`；原文不存。
+- 开关 `key_copy` 开着时，新建的钥匙另存一份密文：AES-256-GCM，每把钥匙一个随机 nonce，带主密钥的版本号。主密钥在服务器配置里，不进库，不进备份。换主密钥：新旧两把同时配着，用旧的解开、新的重新加密，版本号跟着改，改完撤掉旧的。
+- `POST /v1/keys/{id}/copy`：只给已登录的管理档设备，钥匙和助手的凭据都不行。回应只有 `key`，带 `Cache-Control: no-store`。每账户每小时最多 30 次（`key_copies_per_user_per_hour`），超了 429 带 `Retry-After`。每复制一次，在这把钥匙的使用记录里记一条（动作 `copy`，来者是那台设备的名字）。原文不进日志、不进使用记录、不进错误的那句话。
+- 开关关着：`copy` 回 409，新钥匙不存密文，所有钥匙的 `can_copy` 都是假。
+- 只有哈希的钥匙复制不了，只能换一把（新建一把，旧的照常用到撤销）：之前的只存入档设备、接入凭据、开关关着时建的钥匙。
+- 完整的钥匙不在任何屏幕上显示：客户端拿到原文只放进剪贴板，不放进页面、浏览器的存储和地址里。
+
+### 12.3 谁能做什么
+
+「给」是能做，「不给」是 403。工具一栏是 `/mcp` 上的名字。
+
+| 做什么 | 接口 | 工具 | 存入 | 解读 | 使用记录里 |
+|---|---|---|---|---|---|
+| 存入一条 | `POST /v1/items` | `save_item` | 给 | 给 | `save`，逐条 |
+| 给刚存的那一条加附件（同一把钥匙刚存的那一条，10 分钟内；别的条目不行） | `POST /v1/items/{id}/attachments` | `add_item_attachment` | 给（只走普通请求） | 给 | `attach`，逐条 |
+| 传字节（存图片、文件之前） | `POST /v1/assets`、`POST /v1/assets/{id}/complete` | `request_upload`、`complete_upload` | 给（只走普通请求） | 给 | 不单记 |
+| 读条目：列表、关键词查询、详情、附件 | `GET /v1/items`、`GET /v1/items/search`、`GET /v1/items/{id}`、`GET /v1/assets/{id}` | `list_items`、`search_items`、`get_item`、`get_asset` | 不给 | 给 | `read`，按天 |
+| 每日摘要：列表、详情 | `GET /v1/digests`、`GET /v1/digests/{day}` | `list_digests`、`get_digest` | 不给 | 给 | `read`，按天 |
+| 每日摘要标「读了」 | `POST /v1/digests/{day}/read` | `mark_digest_read` | 不给 | 给 | `mark`，逐条（没有条目 id） |
+| 笔记：列表、详情 | `GET /v1/notes`、`GET /v1/notes/{id}` | `list_notes`、`get_note` | 不给 | 给 | `read`，按天 |
+| 存回一篇笔记 | `POST /v1/assistant/notes` | `save_note` | 不给 | 给 | `analyze`，按天 |
+| 条目上的对话：读 | `GET /v1/items/{id}/thread` | `get_item_thread` | 不给 | 给 | `read`，按天 |
+| 条目上的对话：问；再问一次、停、把一答存成笔记 | `POST /v1/items/{id}/thread`、`POST /v1/items/{id}/thread/{turn_id}` | `send_item_thread_question`、`update_item_thread_turn` | 不给 | 给 | `analyze`，按天 |
+| 条目上的对话：清空（新对话） | `DELETE /v1/items/{id}/thread` | `clear_item_thread` | 不给 | 给 | `clear_thread`，逐条 |
+| 深挖队列：读 | `GET /v1/deep-read-queue`、`GET /v1/deep-read-queue/{item_id}` | `list_queue`、`get_queue_entry` | 不给 | 给 | `read`，按天 |
+| 深挖队列：加入、移出 | `PUT`、`DELETE /v1/deep-read-queue/{item_id}` | `add_to_queue`、`remove_from_queue` | 不给 | 给 | `analyze`，按天 |
+| 深挖：可深挖的、登记 | `GET /v1/assistant/deep-dive-candidates`、`POST /v1/assistant/deep-dive-requests` | `list_deep_dive_candidates`、`register_deep_dive` | 不给 | 给 | `read`、`analyze`，按天 |
+| 助手干活：问活、认领、续期、放回、交回 | `GET /v1/assistant/work`、`POST /v1/assistant/claims`、`POST /v1/assistant/claims/{id}/renew`、`DELETE /v1/assistant/claims/{id}`、`POST /v1/assistant/claims/{id}/submit` | 问活没有工具；`claim_work`、`renew_claim`、`release_claim`、`submit_result` | 不给 | 给 | 问活 `read`，其余 `analyze`，按天 |
+| 助手干活：取规则、取上下文、在每日摘要和笔记里查找 | `GET /v1/assistant/rules`、`GET /v1/assistant/items/{id}/context`、`GET /v1/assistant/digests/{day}/context`、`GET /v1/assistant/search` | `get_rules`、`get_context`、`get_digest_context`、`search_digests_and_notes` | 不给 | 给 | `read`，按天 |
+| 标看过了、不感兴趣、挽回；收藏、取消收藏 | `PUT`、`DELETE /v1/items/{id}/signal`；`PUT`、`DELETE /v1/items/{id}/pin` | `set_signal`、`clear_signal`、`pin_item`、`unpin_item` | 不给 | 给 | `mark`，逐条 |
+| 改一条（交给谁、留多久） | `PATCH /v1/items/{id}` | `update_item` | 不给 | 给 | `edit`，逐条 |
+| 删一条 | `DELETE /v1/items/{id}` | `delete_item` | 不给 | 开关 `analyzer_key_delete` 开着才给，缺省关 | `delete`，逐条 |
+
+- **一律不给**（两种钥匙都是 403，`/mcp` 上也没有对应的工具）：设备（清单、改名、改档、撤销、短码的批准、通知地址）、钥匙（建、列、改名、撤销、复制、使用记录）、助手（清单、接入、改、撤销）、设置（含换月历图的地址）、导出、注销、反馈、用量、数量、月历、状态行，以及「去深挖」「把结果贴回」这两个只属于用户自己的动作。
+- **删一条**和用户自己删完全一样：同样的东西、同一刻删掉，条目的任何东西都不留。留下的只有使用记录里的那一条（12.5）。
+- 解读钥匙是「用户把自己能在条目上做的事交给了这只助手」。助手凭步骤的那一套不变：没拿钥匙、凭步骤来的助手，照旧只有它的步骤允许的那几样。
+
+### 12.4 三个开关
+
+每一项的缺省就是契约 `x-switches` 里它自己的那一行 `default:`，改缺省只改那一行。一个部署可以在自己的配置里另设；`GET /v1/keys` 的 `switches` 说这个部署里实际是什么，页面照它显示。
+
+| 开关 | 缺省 | 开着 |
+|---|---|---|
+| `key_copy` | 关 | 新建的钥匙另存一份密文，`POST /v1/keys/{id}/copy` 可用（12.2） |
+| `analyzer_key_delete` | 关 | 解读钥匙可以删一条（12.3）。关着：钥匙删是 403，工具清单里没有 `delete_item` |
+| `key_delete_keeps_title` | 关 | 用钥匙删的那一条，在使用记录里留标题，只留标题（12.5）。关着：那一条只有条目 id。没开 `analyzer_key_delete` 时它没有可作用的东西 |
+
+### 12.5 使用记录
+
+- **记什么**：拿钥匙成功做的每一次调用，按那个接口的 `x-key-action` 记到这把钥匙名下。被拒的（401、403）不记。算作存入钥匙的旧设备一样记，从有这份记录那天起。
+- **来者**：`/mcp` 上，来者在 `initialize` 里报的 `clientInfo.name`。核心在 `initialize` 的回应里发 `Mcp-Session-Id`，来者照协议在后面的请求里带回，核心凭它知道是谁；没带的、不是发给这把钥匙的，和普通请求一样用 `User-Agent`。两样都最多留 80 个字符。这个头不是凭据，没有钥匙什么都打不开。
+- **读和干活**（`read`、`analyze`）按天合并：一天（用户的时区）、一个动作、一个来者一行，记次数和最后一次的时间。一把钥匙一天最多分 10 个来者（`key_activity_clients_per_day`），再多的并进 `client` 为空的一行。
+- **改动**（`save`、`mark`、`edit`、`clear_thread`、`attach`、`delete`）每次一行：时间、来者、动作、条目 id。复制钥匙（`copy`）也是每次一行。
+- **不留条目的东西**：一行里只有条目 id，没有地址、正文、附件。读记录时标题现从条目上取，条目不在了就是空。
+- **唯一的例外**（`key_delete_keeps_title` 开着时）：助手用解读钥匙删掉的那一条，这一行留标题，只留标题。用户自己在页面上删的照旧，哪里都不留。
+- **留多久**：30 天（`key_activity_days`），留下的标题一起到期；挂在每小时的过期扫描上删。用户可以提前清：一条（`DELETE /v1/keys/{id}/activity/{entry_id}`），或一把钥匙的全部（`DELETE /v1/keys/{id}/activity`）。清全部不动钥匙本身，它的 `last_used_at`、`last_used_by`、`last_action` 留着。
+- 钥匙和它们的使用记录不进数据下载；注销账户时一起删。
+
+### 12.6 设备分组和批量撤
+
+- `GET /v1/device-groups`：读档、管理档的客户端设备，同类型、同名字的并成一行（`group_count` 是几台）。这台设备所在的行排第一，别的按最近一次用的先后。行的 `id` 代表「类型加名字」，改了名就是另一个 `id`。
+- 一行里的设备全都闲置到失效（90 天）了，`expired` 为真，页面标「已失效」；撤销之前这一行还在。一行里 30 天（`device_stale_days`）没有一台用过，`stale` 为真；这台设备所在的行永远不是。
+- `PATCH /v1/device-groups/{id}` 给一行里的每一台改名；`DELETE` 撤掉一行里的每一台，发请求的这一台除外。
+- **同一个浏览器再登录**：登录请求里带上它上一次登录拿到的凭据（`previous_credential`），登录成功的同一步里把那一台撤掉。只认登录的这位用户自己的设备；别的值（不认识、别人的、已经撤了的）不报错，也不说是哪一种。不带就和以前一样。加到主屏幕的网页从分享菜单存入，用的是那个浏览器自己的登录，算这个浏览器，不算钥匙。
+- **把很久没用的都撤掉**（`POST /v1/device-groups/stale/revoke`）：先列出、再确认。页面读清单，把 `stale` 的行给用户看，用户确认后把这些行的 `id` 发来；核心只撤点了名、并且此刻仍然 `stale` 的行。这期间用过的、已经不在的、不认识的 `id` 都略过，不报错。没点名的行、发请求的这台设备、钥匙、助手都不动。
+- `GET /v1/devices` 不变，照旧一台一台列。
+
+### 12.7 `/llms.txt`、401、404
+
+- `GET /llms.txt`：给助手读的一页纯文本，公开。说接入地址在哪、钥匙怎么带、两种钥匙各能做什么。里面没有钥匙，没有任何账户的东西；地址按请求来的主机拼。**它的字由用户体验出（spec#67），还没出**；契约只定了它在哪、是什么。
+- `/mcp` 的 401：`WWW-Authenticate` 头照旧指向资源元数据；`message` 末尾加一句，说到哪个地址读怎么接入。撤销了的钥匙从下一次请求起就这样回。
+- 核心名下没有东西的地址：回 404 纯文本，不回同一个主机上应用的页面；助手读到的那一行说去读 `/llms.txt`。
+- 401 那一句和 404 那一行带产品名，所以不写在契约里（规则 C8）；字照核心那张单上已定的，随 spec#67 的字一起核对。
+
+### 12.8 迁移
+
+只加不删：加钥匙和使用记录的表（以及需要的列），旧表不删列、不改列的含义；已有的凭据一把都不重发、不失效。能重跑。在线上那一版的库结构上证过才算过（验收 K37）。
+
+### 12.9 待定
+
+缺省照「这一版暂按」做，契约里对应的地方写了「Not settled」。问题在 spec#66 上，等 KE v2 cto／用户体验／Cheney 答。
+
+| # | 问题 | 这一版暂按 | 影响 |
+|---|---|---|---|
+| 1 | 「复制钥匙」关着时（上线时的缺省），新建的钥匙怎么交到用户手里 | 建的回应里给这一次（`key`），客户端只放进剪贴板、不显示；之后核心给不出，没复制到只能再建一把 | 开关关着时用户拿到钥匙的唯一一步；页面要有这一状态的字 |
+| 2 | 撤掉一把钥匙，它的使用记录是一起删，还是留满 30 天 | 一起删（撤掉的钥匙不在清单里） | 撤了之后还能不能回头看它做过什么；留的话页面要有地方看 |
+| 3 | 「复制钥匙」开过又关上，已经存下的密文是留着还是删掉 | 留着不动，谁也不给；再打开又能复制 | 关开关算不算把密文作废 |
+| 4 | 规则 D7（助手不能删东西、不能自己发起深挖）和 A4（深挖只由用户发起）是照「助手凭步骤」写的。解读钥匙照这张单能把条目加进、移出深挖队列，`analyzer_key_delete` 开了还能删一条。这两条不在这张单点名的三条（B8、D9、E1）里，没有动 | D7、A4 的字不改；12.3 的表照 spec#66 给 | 打开「可以删一条」之前，D7 要不要加一句，由谁写 |
+
 ## 目录
 
-1 第一期范围 · 2 数据对象与状态 · 3 核心 API（短调用） · 4 存储 · 5 关键词查询 · 6 过期与归档 · 7 认证与权限 · 8 认领 · 9 处理完成通知 · 10 用量记录 · 11 开工待定
+1 第一期范围 · 2 数据对象与状态 · 3 核心 API（短调用） · 4 存储 · 5 关键词查询 · 6 过期与归档 · 7 认证与权限 · 8 认领 · 9 处理完成通知 · 10 用量记录 · 11 开工待定 · 12 固定钥匙

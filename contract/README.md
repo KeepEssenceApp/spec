@@ -9,6 +9,8 @@
 | `paths` | 三组接口：攒存、读、助手。另有授权服务器（`/oauth/*`、`/.well-known/*`）、助手端点（`/mcp`）、公开的月历图（`/c/*`） |
 | `x-tier` | 客户端接口需要的权限档：`save`（只存入）、`read`（读）、`manage`（管理） |
 | `x-mcp-tool` | 标了它的助手接口同时是 MCP 工具，输入输出相同。`x-mcp-readonly` 是只读工具 |
+| `x-key` | 标了它的接口也认钥匙：`writer`（两种钥匙都能调）或 `analyzer`（只有解读钥匙）。没标的，钥匙一律 403。`x-key-switch` 是还得开着的那个开关；`x-key-action` 是这次调用在钥匙的使用记录里记成什么；`x-mcp-description` 是这个接口作工具时给来者看的说明 |
+| `x-switches` | 三个开关和各自的缺省：复制钥匙、解读钥匙可以删一条、用钥匙删的留标题。缺省都是关，各占一行 |
 | `x-error-codes` | 全部错误码 |
 | `x-limits` | 全部数字：寿命、认领期限、大小上限、合并通知的等待时间等 |
 | `x-shared-rules` | 各客户端共用的规则，只有这一份：像密码的内容怎么识别、剪贴板那段字的指纹怎么算、存入完的那一句话、判定的叫法、通知的措辞、开场话。核心经 `GET /v1/meta` 发给客户端 |
@@ -25,7 +27,9 @@
 |---|---|---|
 | 登录 | `POST /v1/auth/email-codes`、`POST /v1/auth/sessions`：受邀邮箱收验证码，登录的设备是管理档 | 规格只说「登录直接得到管理档」，没写怎么登录 |
 | 短码轮询 | 建短码时另给一个 `poll_secret`，轮询时带上 | 短码会显示在屏幕上，不能凭它取到凭据 |
-| 接入助手 | 没有 `POST /v1/assistants`。助手经允许页接入（`/oauth/authorize` → `/v1/oauth/requests/*`）；唯一的备选是 `POST /v1/assistants/credentials`，给用户自己运行、发起不了 OAuth、只支持粘贴固定请求头的助手创建一条接入凭据 | 规则 B8、D9：接入缺省只有「点允许」一个动作，凭据由助手那一边自己管；接入凭据只作备选，只显示一次，可单独撤销 |
+| 接入助手 | 没有 `POST /v1/assistants`。助手用钥匙接入（`POST /v1/keys`）。之前的两条路原样留着：经允许页（`/oauth/authorize` → `/v1/oauth/requests/*`），和 `POST /v1/assistants/credentials` 的接入凭据 | 规则 B8、D9：钥匙由用户自建，固定、可单独撤销；之前的路照常可用，不主推（规则 C4） |
+| 钥匙 | `GET`、`POST /v1/keys`，`PATCH`、`DELETE /v1/keys/{id}`，`POST /v1/keys/{id}/copy`，`GET`、`DELETE /v1/keys/{id}/activity`，`DELETE /v1/keys/{id}/activity/{entry_id}`；安全方案 `key`；39 个接口标了 `x-key`，其中 27 个客户端接口因此也成了 MCP 工具；`Assistant` 加 `key_id`、`client_name`、`status`；`GET /llms.txt`。规则见 [techspec](../product/techspec.md#12-固定钥匙) | spec#66。一把解读钥匙同时是一只助手，所以它的活照旧走助手那一套；规格里待定的四项在 techspec 12.9，契约里对应的地方写了「Not settled」 |
+| 设备分组 | `GET /v1/device-groups`、`PATCH`、`DELETE /v1/device-groups/{id}`、`POST /v1/device-groups/stale/revoke`；登录请求加可选的 `previous_credential` | 设备页要把同类型同名的并成一行、把很久没用的一次撤掉。`GET /v1/devices` 不变，已发出的客户端照旧用它 |
 | 深挖队列 | 加了 `GET /v1/deep-read-queue`；另加只读的 `GET /v1/deep-read-queue/{item_id}`，读队列里的一条 | 笔记页要列出队列。列表不分页，只返回最新的一批；直达某一条时要能单独读到它的行和状态，而 `PUT` 会把不在队列里的条目加进去，不能拿来读 |
 | 条目的笔记 | `GET /v1/notes` 加了可选的 `item_id`，只返回这条条目交回的笔记；`NoteSummary` 每一篇都带 `item_id`（没有来源条目时是 `null`）；同一时间的笔记按 id 排，带不带 `q`、`item_id` 都一样 | 条目页和队列行要链到这条条目的笔记；原来只有 `GET /v1/notes/{id}` 的 `origin.item_id` 读得到这层关系，从条目找不到笔记 |
 | 条目上的对话 | `GET`、`POST`、`DELETE /v1/items/{id}/thread`，`POST /v1/items/{id}/thread/{turn_id}`；`ItemDetail.can_chat`；上限 `ask_per_user_per_day`、`ask_question_max_chars`、`thread_history_max_turns`。提问这一个调用等模型，是「调用不等待模型」唯一的例外。规则见 [条目上的对话](../product/item-thread.md) | 用户在条目页上就这一条问内置助手，对话留在这一条上（规则 D6 的例外）。只有内置助手答，没有点名别的助手的参数，也没有不存对话的那条路 |
@@ -39,7 +43,7 @@
 | 上传地址 | `upload_url` 指向核心自己，带签名和期限 | 效果同预签名地址；不需要另配 R2 的访问密钥 |
 | 月历图 | 只有 SVG | PNG 还没做 |
 | 提醒 | 没有「有活了」的接收地址 | 规则 D2 写的是「可以」，v1.0 先不做 |
-| 用词 | 字段里叫 `credential`，不叫 token | 词表的「不用的词」 |
+| 用词 | 字段里叫 `credential`，不叫 token；钥匙叫 `key` | 词表的「不用的词」 |
 
 ## 校验
 

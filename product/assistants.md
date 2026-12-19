@@ -97,7 +97,7 @@ sequenceDiagram
     Note over C: 认领 30 分钟没交回，自动放回
 ```
 
-契约给助手五样能力，此外什么都不能做（[rules](rules.md) D7）：
+契约给助手五样能力，此外什么都不能做（[rules](rules.md) D7）。拿解读钥匙来的另有条目上的那些操作，是用户交给它的，见 [techspec](techspec.md#12-固定钥匙) 12.3：
 
 | 能力 | 说明 |
 |---|---|

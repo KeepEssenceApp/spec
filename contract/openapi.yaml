@@ -1027,7 +1027,8 @@ paths:
           answered without an error: no line, and a use of the key all the same. It moves
           `last_used_at` and sets `last_used_by` to who came, and leaves `last_action` as it
           was. So a key an assistant has connected with shows as used before the first tool
-          is called.
+          is called. Who came with `initialize` itself is the name that request gives as
+          `clientInfo.name`, and its `User-Agent` only when it gives none (`assistantEndpoint`).
         - A tool call that comes back as an error result: it was answered with an error,
           though the status of the HTTP response is 200. No line, and not a use: nothing of
           the key moves.
@@ -3046,7 +3047,9 @@ paths:
         of a key's use under that name (`listKeyActivity`). A request without the header, or
         with one the core did not sign, is answered like any other and is written under its
         `User-Agent` (at most 80 characters): a header that does not verify refuses nothing,
-        its name is just not taken. The header only says who came. It is not a session and
+        its name is just not taken. The `initialize` request itself, which cannot carry the
+        header yet, goes by the `clientInfo.name` it gives (at most 80 characters), and by its
+        `User-Agent` only when it gives none. The header only says who came. It is not a session and
         not a credential: the core keeps nothing for it, and without a key or a credential it
         opens nothing.
 

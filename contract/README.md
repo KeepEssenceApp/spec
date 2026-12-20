@@ -39,6 +39,7 @@
 | 助手查找 | `GET /v1/assistant/search`（工具 `search_digests_and_notes`） | 规格写了「助手可以在每日摘要和笔记里按文字查找」，没给接口 |
 | 设备最近一次存入 | `Device` 加了 `last_save`：这台设备最近一次存入的终局答复（存了／存过／被拒和原因短词）。每个短词对人意味着什么见 [`last-save.md`](last-save.md) | 存入是在别处（分享面板、快捷指令）按下的，网页要能说出那一次的结果；原来只有 `last_used_at`，说不出成没成 |
 | 最近一次没存成 | `Device` 加了 `last_failed`：这台设备最近一次被拒的存入（时刻、种类、原因短词）。后面的成功不盖它，后面的失败才盖 | `last_save` 只留最近一次，先没存成、接着又存成了另一样，前一次的失败就看不到了 |
+| 改名的上限 | `Device` 加了 `name_max`（整数，每一项都有）：这一项的名字最多几个字，`PATCH /v1/devices/{id}` 超过它回 400。`POST /v1/keys` 建的钥匙那一项（存入钥匙自己那一项、解读钥匙的那只助手）是 `key_name_max_chars`，别的都是 60：设备（算作存入钥匙的也是），和不是钥匙的助手。两个上限都是原来就有的，这里只是说出来。`GET /v1/devices` 的回应带一个例子，三种各一项 | `POST /v1/keys` 建的存入钥匙那一项和之前接入的只存入档设备那一项，从别的字段分不开，上限却不一样。页面的改名框照这个数限，不自己认是哪一种；不读它的客户端照旧 |
 | 一趟存几样、补截屏 | `SaveRequest` 加 `clip_key`、`attachment_ids`，`SaveResult` 加 `clip`、`attach_to`；新接口 `POST /v1/items/{id}/attachments`；`Item.attachment_ids`、`ItemDetail.clip_text`。一趟的先后见 [`save-several.md`](save-several.md) | 一趟要能带上网页和剪贴板里的字，存成一条；同样的东西再按一下不重复存，补一张截屏。剪贴板的字先发指纹，核心没见过才发字 |
 | 上传地址 | `upload_url` 指向核心自己，带签名和期限 | 效果同预签名地址；不需要另配 R2 的访问密钥 |
 | 月历图 | 只有 SVG | PNG 还没做 |
@@ -50,3 +51,5 @@
 ```
 npx @redocly/cli lint contract/openapi.yaml
 ```
+
+契约里的例子（`examples`）也照它的 schema 校验，但不合只出一条警告（`no-invalid-media-type-examples`），退出码照样是 0，CI 也照样绿。改了例子或例子用到的 schema，要读输出：末尾没有「You have N warning」才算过。

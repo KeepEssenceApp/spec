@@ -15,7 +15,8 @@ info:
     - Saving and submitting require an `Idempotency-Key` header. The same key within 7 days
       returns the first response.
     - Errors are `{ "error": { "code", "message" } }`. `code` is one of `x-error-codes`.
-      `message` is written for the user, in the language of the request.
+      `message` is written for whoever sent the request and is in the language of that
+      request, by the rule of the next point.
     - A request has one language, zh or en, decided by one rule on every path, the assistant
       endpoint included. `Accept-Language` names zh or en: that one; when it names both, the one
       with the higher `q` (a tag without `q` has 1; one with `q=0` is not named; a `q` is read
@@ -34,8 +35,8 @@ info:
       language of that request: the `message` of an error; the `message` of a save
       (`SaveResult`); the `reason` of a result that was not taken (`submitResult`); the
       `contents` of an export; where an item has no title of its own, the title it is given
-      (in a list, on its own, in an export, in a conversation about it, where the worker
-      assistant that answers is given the same title; and to an assistant, in a claim, in the
+      (in a list, on its own, in an export, in a conversation about it;
+      and to an assistant, in a claim, in the
       context of an item for the item and for those related to it, in the context of a
       digest, among the candidates for a deep dive), and where its content could not be had
       and its analysis has no summary, that summary; the `opening_line` of the answer to
@@ -54,7 +55,10 @@ info:
       it was stored: in a conversation about it, and in the note kept from that
       conversation; in the context of a digest handed to an assistant, and in the line the
       digest stores for it; on the item itself, and in `origin.item_title` of a note that
-      came out of it. A client shows what was stored as it is: one stored before the user
+      came out of it. Where there is no request at all, the core's own words are in the
+      language of the account as well, such as what a built-in assistant says of an item it
+      could not read, and the text of a notification.
+      A client shows what was stored as it is: one stored before the user
       changed language is still in the earlier language, and that is as it should be. The
       language of the request is also that of the mail with a sign-in code when the request
       for it gave no `lang`, and of an account made with a code that remembers none.
@@ -3751,7 +3755,7 @@ components:
                 oneOf:
                   - { $ref: "#/components/schemas/ThreadAnswer" }
                   - { type: "null" }
-              failure: { type: [string, "null"], description: "One sentence in the user's language on why there is no answer, for a `failed` turn." }
+              failure: { type: [string, "null"], description: "One sentence on why there is no answer, for a `failed` turn, in the language of the request that reads it." }
               note_id: { type: [string, "null"], description: The note this answer was kept as. }
 
     Digest:
@@ -4184,7 +4188,7 @@ components:
               required: [note, point_prefix, items]
               properties:
                 note: { type: string, description: "What these entries are and how an analysis may use them (`shared_rules.auto_lookup.assistant_note`), in the language of the request: it is worded when the context is given and is not stored." }
-                point_prefix: { type: string, description: "How a point that says something from an entry begins (`shared_rules.auto_lookup.point_prefix`), in the language of the request: it is worded when the context is given and is not stored. For an analysis written in the other language, use that language's text." }
+                point_prefix: { type: string, description: "How a point that says something from an entry begins, in the language of the account (`shared_rules.auto_lookup.point_prefix`). For an analysis written in the other language, use that language's text." }
                 items:
                   type: array
                   description: "The entries handed to the analysis: those of `Item.auto_lookup` whose `url` is at most 160 characters, so that a point can hold it."

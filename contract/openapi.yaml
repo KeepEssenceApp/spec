@@ -29,15 +29,26 @@ info:
       no credential or with one that is not valid, and for every request that needs no
       credential (an operation open to everyone, a signed address, an address that is none):
       a credential sent along with such a request is not looked at.
-      What the core itself words for the user in an answer is in that language: the `message`
-      of an error; the `message` of a save (`SaveResult`); the `reason` of a result that was
-      not taken (`submitResult`); the `contents` of an export; where an item has no title of
-      its own, the title it is given (in a list, on its own, in an export, in a conversation
-      about it, on a note kept from one), and where its content could not be had and its
-      analysis has no summary, that summary; the `failure` of a turn of a conversation, and
-      the word before the question in a note kept from an answer; the mail with a sign-in code
-      when the request for it gave no `lang`, and the language of an account made with a code
-      that remembers none.
+      What the core itself words for the user is in one of two languages, by when it is read.
+      Words handed back on the spot to whoever sent the request are in the language of that
+      request: the `message` of an error; the `message` of a save (`SaveResult`); the `reason`
+      of a result that was not taken (`submitResult`); the `contents` of an export; where an
+      item has no title of its own, the title it is given (in a list, on its own, in an
+      export, in a conversation about it), and where its content could not be had and its
+      analysis has no summary, that summary; the `failure` of a turn of a conversation. Words
+      stored for the user to read later are in the language of the account, as it is when
+      they are stored, and stay as they were stored: they follow neither the language of the
+      request that stores them, nor that of a request that reads them later, nor a change of
+      the account's language. That is so in a note kept from an answer
+      (`updateItemThreadTurn` with `keep`), for its `title` where the item has no title of its
+      own and for the word before the question at the start of its `body`; in any note, for
+      the title it remembers of the item it came out of (`origin.item_title`), where that
+      item has none of its own; in a daily digest, for the `title` of a line of `worth` or of
+      `rest` whose item has none of its own. A client shows them as they are: one stored
+      before the user changed language is still in the earlier language, and that is as it
+      should be. The language of the request is also that of the mail with a sign-in code
+      when the request for it gave no `lang`, and of an account made with a code that
+      remembers none.
     - Any operation answers 400 `bad_request` to a request it cannot read: a parameter or a body
       that does not fit this contract (one that is required is left out, a value is of the wrong
       kind or outside what is allowed, the body is not in the format the operation takes), or

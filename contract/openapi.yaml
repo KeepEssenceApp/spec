@@ -15,7 +15,12 @@ info:
     - Saving and submitting require an `Idempotency-Key` header. The same key within 7 days
       returns the first response.
     - Errors are `{ "error": { "code", "message" } }`. `code` is one of `x-error-codes`.
-      `message` is written for the user in the language of `Accept-Language` (zh or en).
+      `message` is written for the user in zh or en, by one rule on every path, the assistant
+      endpoint included. When `Accept-Language` names zh or en: in that one. Otherwise (the
+      request has no `Accept-Language`, or one that names neither): in the language of the
+      account the request's credential belongs to, for a key and for an assistant's credential
+      from the authorization server as for a device's. When it cannot be told whose the request
+      is (it has no credential, or one that is not valid): in English.
     - Any operation answers 400 `bad_request` to a request it cannot read: a parameter or a body
       that does not fit this contract (one that is required is left out, a value is of the wrong
       kind or outside what is allowed, the body is not in the format the operation takes), or

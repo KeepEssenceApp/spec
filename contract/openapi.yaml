@@ -4188,7 +4188,7 @@ components:
               required: [note, point_prefix, items]
               properties:
                 note: { type: string, description: "What these entries are and how an analysis may use them (`shared_rules.auto_lookup.assistant_note`), in the language of the request: it is worded when the context is given and is not stored." }
-                point_prefix: { type: string, description: "How a point that says something from an entry begins, in the language of the account (`shared_rules.auto_lookup.point_prefix`). For an analysis written in the other language, use that language's text." }
+                point_prefix: { type: string, description: "How a point that says something from an entry begins, in the language of the account (`shared_rules.auto_lookup.point_prefix`). For an analysis written in the other language, use that language's text. It is in the language of the account, not that of the request, because it is written at the start of a point of the analysis, which is stored for the user to read later." }
                 items:
                   type: array
                   description: "The entries handed to the analysis: those of `Item.auto_lookup` whose `url` is at most 160 characters, so that a point can hold it."

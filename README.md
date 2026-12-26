@@ -1,7 +1,7 @@
 # KeepEssence spec
 
 KeepEssence 的产品规格、接口契约和 UX mock。所有平台照这里做；冲突时以这里为准。
-Product spec, API contract and UX mocks for KeepEssence. Every platform builds against this repo.
+Product spec, API contract and UX mocks for KeepEssence. Every platform builds against this repo; where they disagree, this repo wins.
 
 | 路径 | 内容 |
 |---|---|

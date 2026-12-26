@@ -27,6 +27,7 @@
 | 精读 | Deep read |
 | 深挖 | Deep dive |
 | 深挖队列 | Deep-dive queue |
+| 加入深挖队列 | Add to the deep-dive queue |
 | 已在深挖队列 | In the deep-dive queue |
 | 复制开场白，去别的助手那边聊 | Copy an opening line for another assistant |
 | 等着读 / 正在读 / 读好了 / 没读成 / 还没人读 | Waiting / Being read / Ready / Couldn’t be read / Not read yet |

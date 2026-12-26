@@ -153,12 +153,14 @@
 }
 
 /* On the dark ground the see-through fill (--ke-fill) is the ink of that ground (--ke-text, #F6F3F0) at 12 %, where
-   the light ground has its own ink at 8 (spec#94). At 8 a phone did not show a button that is not the main one as
-   a button (web#427, KE v2 cto); the web has had 12 since, in a layer of its own over this file, and the pictures
-   at a Galaxy S23's size were looked at and passed (KE v2 用户体验, web#427 c8104283833). It is written as that
-   layer wrote it, color-mix and not rgb(246 243 240 / 12%), so that a browser comes to the very same colour: the
-   two are the same three numbers at the same 12 %, but a browser says and blends them a hair apart. The same
-   line is in both dark blocks. */
+   the light ground has its own ink at 8 (ticket 94 of this repository, 2026-12-27). At 8 a phone did not show a
+   button that is not the main one as a button (ticket 427 of the web repository, KE v2 cto); the web has had 12
+   since, in a layer of its own over this file, and the pictures at a Galaxy S23's size were looked at and passed
+   (KE v2 用户体验, comment 8104283833 on that ticket). It is written as that layer wrote it, color-mix and not
+   rgb(246 243 240 / 12%), so that a browser comes to the very same colour: the two are the same three numbers at
+   the same 12 %, but a browser says and blends them a hair apart. The same line is in both dark blocks.
+   A ticket is named here in words and without its sign: the web's tests read every sign followed by three digits
+   in this file as a colour. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ke-gold-ink: #F2D27D;

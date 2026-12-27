@@ -3522,7 +3522,18 @@ components:
       additionalProperties: false
       properties:
         kind: { $ref: "#/components/schemas/ItemKind" }
-        url: { type: string, format: uri, maxLength: 2000, description: Required for `link`. Optional origin for the others. }
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: >-
+            Required for `link`. Optional origin for the others. What follows is about an address that starts
+            with http:// or https://. One that can be read is stored without the `user:password@` part before
+            its host (a name alone, a password alone and an `@` with nothing before it are such a part too),
+            and the item's `url` gives back the stored address. A `link` whose address cannot be read is
+            refused with 400, as before. The origin of a `text`, an `image` or a `file` that cannot be read and
+            has an `@` anywhere in it is not stored: the save is handled as one sent with no `url`, and the
+            item's `url` is `null`.
         title: { type: string, maxLength: 300 }
         text: { type: string, maxLength: 200000, description: "Required for `text`. For `link`, text the client already has (a selection, or the page body)." }
         asset_id: { type: string, description: Required for `image` and `file`. }

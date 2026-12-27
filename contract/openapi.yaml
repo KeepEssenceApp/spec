@@ -2029,6 +2029,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DeepDiveEntry" }
+        "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
   /v1/deep-dive-requests/preview:
@@ -3898,7 +3899,7 @@ components:
         assistant: { $ref: "#/components/schemas/Signature" }
         opening_line: { type: string }
         open_url: { type: [string, "null"], description: "Opens a new conversation with the opening line filled in, when the product supports it." }
-        entry: { type: [string, "null"] }
+        entry: { type: [string, "null"], description: "What this assistant attached for starting a deep dive with it; usually a link. It comes from the deep-read report this very assistant handed in for this item: the `entry` of the item's entry in the queue (`QueueEntry.entry`), given only when this assistant is the one whose report it came with. Null when the item is not in the queue, when the report there was handed in by another assistant or there is no report yet, or when that report came without an `entry`. `open_url` follows it: null when this is null; this text without the blanks at its ends, when that is one `http://` or `https://` address and nothing else; null when it is any other text." }
 
     NoteSummary:
       type: object

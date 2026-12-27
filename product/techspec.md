@@ -51,7 +51,7 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | PATCH /items/{id} | 改 expiry_days、dispatch_to | 管理 |
 | DELETE /items/{id} | 删除条目；归档副本是否连带删除见 §6 配置 | 管理 |
 | PUT、DELETE /items/{id}/pin | 收藏、取消 | 读 |
-| PUT、DELETE /items/{id}/signal | 不感兴趣、看过了、挽回 | 读 |
+| PUT、DELETE /items/{id}/signal | 不感兴趣、看过了、撤销 | 读 |
 | GET /digests；GET /digests/{day}；POST /digests/{day}/read | 摘要列表、详情、标记读了 | 读 |
 | PUT、DELETE /deep-read-queue/{item_id} | 加入、移出深挖队列 | 读 |
 | POST /deep-dive-requests | 去深挖：返回开场话或链接 | 读 |
@@ -216,7 +216,7 @@ iPhone 原生 App 原先排在 v1.x，2026-11-24 改为随第一批内测开放�
 | 深挖：可深挖的、登记 | `GET /v1/assistant/deep-dive-candidates`、`POST /v1/assistant/deep-dive-requests` | `list_deep_dive_candidates`、`register_deep_dive` | 不给 | 给 | `read`、`analyze`，按天 |
 | 助手干活：问活、认领、续期、放回、交回 | `GET /v1/assistant/work`、`POST /v1/assistant/claims`、`POST /v1/assistant/claims/{id}/renew`、`DELETE /v1/assistant/claims/{id}`、`POST /v1/assistant/claims/{id}/submit` | 问活没有工具；`claim_work`、`renew_claim`、`release_claim`、`submit_result` | 不给 | 给 | 问活 `read`，其余 `analyze`，按天 |
 | 助手干活：取规则、取上下文、在每日摘要和笔记里查找 | `GET /v1/assistant/rules`、`GET /v1/assistant/items/{id}/context`、`GET /v1/assistant/digests/{day}/context`、`GET /v1/assistant/search` | `get_rules`、`get_context`、`get_digest_context`、`search_digests_and_notes` | 不给 | 给 | `read`，按天 |
-| 标看过了、不感兴趣、挽回；收藏、取消收藏 | `PUT`、`DELETE /v1/items/{id}/signal`；`PUT`、`DELETE /v1/items/{id}/pin` | `set_signal`、`clear_signal`、`pin_item`、`unpin_item` | 不给 | 给 | `mark`，逐条 |
+| 标看过了、不感兴趣、撤销；收藏、取消收藏 | `PUT`、`DELETE /v1/items/{id}/signal`；`PUT`、`DELETE /v1/items/{id}/pin` | `set_signal`、`clear_signal`、`pin_item`、`unpin_item` | 不给 | 给 | `mark`，逐条 |
 | 改一条（交给谁、留多久） | `PATCH /v1/items/{id}` | `update_item` | 不给 | 给 | `edit`，逐条 |
 | 删一条 | `DELETE /v1/items/{id}` | `delete_item` | 不给 | 开关 `analyzer_key_delete` 开着才给，缺省关 | `delete`，逐条 |
 

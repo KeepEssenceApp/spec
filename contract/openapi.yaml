@@ -3957,7 +3957,7 @@ components:
               site: { type: [string, "null"], description: "Name of the source site, the same value as the item's `site`. Never the raw address. Null when the item has no source or was deleted." }
               line: { type: string }
               verdict: { $ref: "#/components/schemas/Verdict" }
-              available: { type: boolean, description: "True on every line here. A line whose item is no longer there (deleted, or expired) is listed in `rest`, where `available` is false: the line stays, and it cannot be opened." }
+              available: { type: boolean, description: "True on every line here. A line whose item is no longer there (deleted, or expired) is listed in `rest`, where `available` is false: it cannot be opened, and it no longer has the item's title or its verdict (see `available` of `rest`)." }
               in_queue: { type: boolean }
         rest:
           type: array
@@ -3966,12 +3966,20 @@ components:
             required: [item_id, title]
             properties:
               item_id: { type: string }
-              title: { type: string, description: "Where the item has no title of its own, the one the core gave it: in the language of the account as it was when the digest was stored, whatever the language of the request (see the language of a request in `info.description`)." }
+              title: { type: string, description: "Where the item has no title of its own, the one the core gave it: in the language of the account as it was when the digest was stored, whatever the language of the request (see the language of a request in `info.description`). The empty string once the item is no longer there (see `available`)." }
               site: { type: [string, "null"], description: "Name of the source site, the same value as the item's `site`. Never the raw address. Null when the item has no source or was deleted." }
               signal: { type: [string, "null"] }
-              verdict: { $ref: "#/components/schemas/Verdict" }
+              verdict: { $ref: "#/components/schemas/Verdict", description: "Absent once the item is no longer there (see `available`)." }
               in_queue: { type: boolean }
-              available: { type: boolean }
+              available:
+                type: boolean
+                description: >-
+                  False once the item is no longer there: deleted by the user, or expired. The line is still
+                  listed, under its `item_id`, and it cannot be opened. From then on the digest no longer
+                  keeps what it had stored of that item: the line's `title` is the empty string and it has no
+                  `verdict`, and the sentence of a line that was under `worth` is not kept either. Nothing is
+                  stored in their place, no word such as "deleted" in any language: a client says that the item
+                  is gone in its own words, in the language of its interface.
               can_restore: { type: boolean }
         question: { type: string }
         assistant: { $ref: "#/components/schemas/Signature" }
@@ -4218,10 +4226,10 @@ components:
                   required: [item_id, line]
                   properties:
                     item_id: { type: string }
-                    line: { type: string }
+                    line: { type: string, description: "The empty string once the item is no longer there (deleted by the user, or expired): the digest no longer keeps the sentence then, and the export gives the line as it is stored (see `available` of `rest` in `Digest`)." }
               entries:
                 type: array
-                description: "Every item the digest covered, by the title it had then."
+                description: "Every item the digest covered, by the title it had then. The entry of an item that is no longer there (deleted by the user, or expired) is given as it is stored from then on: its `title` is the empty string and its `verdict` is null (see `available` of `rest` in `Digest`)."
                 items:
                   type: object
                   required: [item_id, title]
